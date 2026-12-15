@@ -31,6 +31,48 @@ export function isIyzicoConfigured(): boolean {
   return Boolean(apiKey && secretKey);
 }
 
+/** iyzico imzasında fiyatlar sondaki sıfırlar atılarak yazılır ("10.50" → "10.5", "10.0" → "10"). */
+function formatSignaturePrice(v: unknown): string {
+  const str = String(v ?? "");
+  if (!str.includes(".")) return str;
+  return str.replace(/0+$/, "").replace(/\.$/, "");
+}
+
+/**
+ * iyzico yanıt imzası (Response Signature Validation): parametreler ":" ile birleştirilir,
+ * secretKey ile HMAC-SHA256 alınır, küçük harf hex karşılaştırılır.
+ * İmza alanı yoksa null döner (eski API sürümleri imza göndermeyebilir).
+ */
+export function verifyIyzicoSignature(
+  params: unknown[],
+  signature: string | null | undefined
+): boolean | null {
+  if (!signature) return null;
+  const { secretKey } = getCredentials();
+  if (!secretKey) return false;
+  const expected = crypto.createHmac("sha256", secretKey)
+    .update(params.map((p) => String(p ?? "")).join(":"))
+    .digest("hex");
+  const a = Buffer.from(expected);
+  const b = Buffer.from(signature.trim().toLowerCase());
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/** 3DS callback formu imzası: conversationData:conversationId:mdStatus:paymentId:status */
+export function verifyIyzicoCallbackSignature(f: {
+  conversationData: string;
+  conversationId: string;
+  mdStatus: string;
+  paymentId: string;
+  status: string;
+  signature?: string | null;
+}): boolean | null {
+  return verifyIyzicoSignature(
+    [f.conversationData, f.conversationId, f.mdStatus, f.paymentId, f.status],
+    f.signature
+  );
+}
+
 /**
  * Resmi IYZWSv2 HMAC-SHA256 yetkilendirme başlığı üretir.
  * Formül:
@@ -236,6 +278,9 @@ export interface IyzicoPaymentResult {
   status: "success" | "failure";
   paymentId?: string;
   conversationId?: string;
+  basketId?: string;
+  /** Yanıt imzası doğrulaması: true/false, imza gelmediyse null */
+  signatureValid?: boolean | null;
   threeDSHtmlContent?: string;
   authCode?: string;
   hostReference?: string;
@@ -401,6 +446,10 @@ export async function completeIyzico3DSPayment(params: {
       status: string;
       paymentId?: string;
       conversationId?: string;
+      basketId?: string;
+      currency?: string;
+      price?: number;
+      signature?: string;
       authCode?: string;
       hostReference?: string;
       paidPrice?: number;
@@ -409,10 +458,24 @@ export async function completeIyzico3DSPayment(params: {
     }>("/payment/3dsecure/auth", payload);
 
     if (data.status === "success" && data.paymentId) {
+      // Yanıt imzası: paymentId:currency:basketId:conversationId:paidPrice:price
+      const signatureValid = verifyIyzicoSignature(
+        [
+          data.paymentId,
+          data.currency,
+          data.basketId,
+          data.conversationId,
+          formatSignaturePrice(data.paidPrice),
+          formatSignaturePrice(data.price),
+        ],
+        data.signature
+      );
       return {
+        signatureValid,
         status: "success",
         paymentId: data.paymentId,
         conversationId: data.conversationId,
+        basketId: data.basketId,
         authCode: data.authCode,
         hostReference: data.hostReference,
         paidPrice: data.paidPrice,

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/shared/brand-logo";
+import { CookiePreferencesLink } from "@/components/legal/cookie-preferences-link";
+import { DEFAULT_SELLER, mapsEmbedUrl, type SellerInfo } from "@/lib/seller";
 import {
   Instagram,
   Mail,
@@ -29,7 +31,7 @@ const linkGroups = [
     links: [
       { label: "Yapay Ağaçlar", href: "/kategori/yapay-agac", external: false },
       { label: "Yapay Çiçekler", href: "/kategori/yapay-cicek", external: false },
-      { label: "Saksılı Bitkiler", href: "/kategori/saksi", external: false },
+      { label: "Dekoratif Saksılar", href: "/kategori/saksi", external: false },
       { label: "Dev Çiçekler", href: "/kategori/dev-cicekler", external: false },
     ],
   },
@@ -37,6 +39,7 @@ const linkGroups = [
     title: "Kurumsal",
     links: [
       { label: "Hakkımızda", href: "/hakkimizda", external: false },
+      { label: "Blog ve Rehberler", href: "/blog", external: false },
       { label: "İletişim ve Mağaza", href: "/iletisim", external: false },
       { label: "Dikey Bahçe Projeleri", href: "https://dikeyyapaybahce.com/projeler", external: true },
     ],
@@ -53,6 +56,7 @@ const linkGroups = [
   {
     title: "Yasal ve Müşteri Hizmetleri",
     links: [
+      { label: "Teslimat ve Kargo", href: "/teslimat-ve-kargo", external: false },
       { label: "Mesafeli Satış Sözleşmesi", href: "/sayfalar/mesafeli-satis-sozlesmesi", external: false },
       { label: "İade ve Değişim Koşulları", href: "/sayfalar/iade-kosullari", external: false },
       { label: "Gizlilik ve Güvenlik Politikası", href: "/sayfalar/gizlilik-politikasi", external: false },
@@ -66,17 +70,20 @@ const socials = [
   { Icon: Instagram, href: "https://www.instagram.com/cicekyapaycom/", label: "Instagram (@cicekyapaycom)" },
 ];
 
-const contactItems = [
-  { icon: Phone, label: "Telefon", value: "0(507) 884 66 03", href: "tel:+905078846603" },
-  { icon: MessageCircle, label: "WhatsApp", value: "0(507) 884 66 03", href: "https://wa.me/905078846603?text=Merhaba,%20cicekyapay.com%20%C3%BCzerinden%20ula%C5%9F%C4%B1yorum." },
-  { icon: Mail, label: "E-posta", value: "info@cicekyapay.com", href: "mailto:info@cicekyapay.com" },
-  { icon: MapPin, label: "Merkez ve İade Adresi", value: "Nuripaşa Mah. Merve Cad. No:73/A, 34025 Zeytinburnu / İstanbul" },
-  { icon: Clock, label: "Çalışma Saatleri", value: "Pzt - Cmt, 09:00 - 18:00" },
-];
+function getContactItems(seller: SellerInfo) {
+  return [
+    { icon: Phone, label: "Telefon", value: "0(507) 884 66 03", href: "tel:+905078846603" },
+    { icon: MessageCircle, label: "WhatsApp", value: "0(507) 884 66 03", href: "https://wa.me/905078846603?text=Merhaba,%20cicekyapay.com%20%C3%BCzerinden%20ula%C5%9F%C4%B1yorum." },
+    { icon: Mail, label: "E-posta", value: "info@cicekyapay.com", href: "mailto:info@cicekyapay.com" },
+    { icon: MapPin, label: "Merkez ve İade Adresi", value: seller.address },
+    { icon: Clock, label: "Çalışma Saatleri", value: "Pzt - Cmt, 09:00 - 18:00" },
+  ];
+}
 
-export function Footer() {
+export function Footer({ seller = DEFAULT_SELLER }: { seller?: SellerInfo }) {
+  const contactItems = getContactItems(seller);
   return (
-    <footer className="relative overflow-hidden bg-ink text-cream/80 pb-20 lg:pb-0">
+    <footer className="cv-auto [--cv-h:1500px] relative overflow-hidden bg-ink text-cream/80 pb-20 lg:pb-0">
       {/* Güvence şeridi */}
       <div className="border-b border-cream/10 bg-primary/40">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-4 py-6 sm:grid-cols-4 sm:gap-6 lg:px-8">
@@ -104,7 +111,7 @@ export function Footer() {
             </Link>
             <div className="hidden h-8 w-px bg-cream/10 sm:block" />
             <p className="hidden max-w-xs text-xs leading-relaxed text-cream/60 sm:block">
-              Çiçek Yapay Botanik ve Dekorasyon — Doğal gövdeli yapay ağaç, saksılı bitki ve yapay çiçek atölyesi.
+              Çiçek Yapay — Doğal gövdeli yapay ağaç, saksılı bitki ve yapay çiçek atölyesi.
             </p>
           </div>
 
@@ -171,6 +178,11 @@ export function Footer() {
                   </li>
                 ))}
               </ul>
+              {group.title === "Yasal ve Müşteri Hizmetleri" && (
+                <div className="mt-2">
+                  <CookiePreferencesLink className="text-left text-sm text-cream/65 transition-colors hover:text-cream" />
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -195,10 +207,26 @@ export function Footer() {
           })}
         </div>
 
+        {/* Satıcı bilgileri (Mesafeli Sözleşmeler Yönetmeliği) */}
+        <div className="mt-6 rounded-2xl border border-cream/10 bg-cream/[0.03] px-4 py-3 text-xs leading-relaxed text-cream/65">
+          <span className="font-semibold text-cream/85">Satıcı:</span> {seller.displayName}
+          <span className="mx-2 text-cream/25">|</span>
+          <span className="font-semibold text-cream/85">Vergi Dairesi:</span> {seller.taxOffice} /{" "}
+          <span className="font-semibold text-cream/85">VKN:</span> {seller.vkn}
+          {seller.mersis && (
+            <>
+              <span className="mx-2 text-cream/25">|</span>
+              <span className="font-semibold text-cream/85">MERSİS No:</span> {seller.mersis}
+            </>
+          )}
+          <span className="mx-2 text-cream/25">|</span>
+          <span className="font-semibold text-cream/85">Adres:</span> {seller.address}
+        </div>
+
         {/* Google Maps — konum */}
         <div className="mt-8 overflow-hidden rounded-2xl border border-cream/10">
           <iframe
-            src="https://www.google.com/maps?q=Nuripa%C5%9Fa+Mah.+Merve+Cad.+No:73/A+Zeytinburnu+%C4%B0stanbul&output=embed"
+            src={mapsEmbedUrl(seller.address)}
             title="Çiçek Yapay Konum"
             width="100%"
             height="220"
@@ -214,7 +242,7 @@ export function Footer() {
       {/* Alt bant */}
       <div className="border-t border-cream/10 bg-black/20">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-5 text-xs text-cream/55 sm:flex-row lg:px-8">
-          <p>© {year} Çiçek Yapay Botanik ve Dekorasyon. Tüm hakları saklıdır.</p>
+          <p>© {year} {seller.displayName}. Tüm hakları saklıdır.</p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <div className="rounded-xl bg-white/95 px-3.5 py-1.5 shadow-xs">
               {/* eslint-disable-next-line @next/next/no-img-element */}

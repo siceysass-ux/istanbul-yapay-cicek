@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { CheckCircle2, Package, Truck, MapPin, ArrowRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -9,10 +10,34 @@ import { PurchaseTracker } from "@/components/order/purchase-tracker";
 export const dynamic = "force-dynamic";
 
 interface OrderItem {
+  productId?: string;
+  sku?: string;
   name: string;
   price: number;
   quantity: number;
   variant?: string;
+}
+
+/**
+ * Reklam platformlarına "satın alma" olarak yalnız gerçek siparişler bildirilir:
+ * kartla ödemede tahsilat tamamlanmış olmalı; iptal/iade edilenler hiç sayılmaz.
+ */
+function isTrackablePurchase(status: string, paymentMethod: string | null) {
+  if (status === "CANCELLED" || status === "REFUNDED") return false;
+  if (paymentMethod === "card") return ["PAID", "PROCESSING", "SHIPPED", "DELIVERED"].includes(status);
+  return true;
+}
+
+/** Siparişi veren tarayıcı dışında kişisel bilgiler maskelenir. */
+function maskEmail(v: string | null) {
+  if (!v) return "";
+  const [user, domain] = v.split("@");
+  return `${user.slice(0, 1)}***@${domain ?? ""}`;
+}
+function maskPhone(v: string | null) {
+  if (!v) return "";
+  const d = v.replace(/\D/g, "");
+  return d.length >= 4 ? `*** *** ${d.slice(-2)}` : "***";
 }
 
 export default async function OrderConfirmationPage({
@@ -27,24 +52,36 @@ export default async function OrderConfirmationPage({
 
   if (!order) notFound();
 
+  // Sipariş numarasını bilen herkes adres/telefon/e-posta göremesin: yalnızca siparişi
+  // bu tarayıcıdan veren kişi (ödeme sırasında bırakılan çerez) tam bilgiyi görür.
+  const isOwner = (await cookies()).get("dyc-order")?.value === order.orderNumber;
+  const emailConfigured = Boolean(process.env.RESEND_API_KEY);
+
   let items: OrderItem[] = [];
   try {
     items = JSON.parse(order.items) as OrderItem[];
   } catch {
     items = [];
   }
+  const ids = items.map((i) => i.productId).filter((x): x is string => Boolean(x));
+  if (ids.length) {
+    const skus = await prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true, sku: true } });
+    items = items.map((i) => ({ ...i, sku: skus.find((s) => s.id === i.productId)?.sku }));
+  }
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 lg:px-8">
-      <PurchaseTracker
-        orderNumber={order.orderNumber}
-        total={order.total}
-        shipping={order.shipping}
-        email={order.email}
-        phone={order.phone}
-        city={order.city}
-        items={items}
-      />
+      {isTrackablePurchase(order.status, order.paymentMethod) && (
+        <PurchaseTracker
+          orderNumber={order.orderNumber}
+          total={order.total}
+          shipping={order.shipping}
+          email={isOwner ? order.email : null}
+          phone={isOwner ? order.phone : null}
+          city={isOwner ? order.city : null}
+          items={items}
+        />
+      )}
       {/* Başarı */}
       <div className="mb-10 text-center">
         <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
@@ -54,9 +91,12 @@ export default async function OrderConfirmationPage({
         <p className="mt-2 text-muted">
           Sipariş numaranız: <span className="font-medium text-primary">{order.orderNumber}</span>
         </p>
-        <p className="mt-1 text-sm text-muted">
-          Onay e-postası {order.email} adresine gönderilecektir.
-        </p>
+        {emailConfigured && order.email && (
+          <p className="mt-1 text-sm text-muted">
+            Sipariş onayı ve Ön Bilgilendirme Formu nüshası{" "}
+            {isOwner ? order.email : maskEmail(order.email)} adresine gönderilir.
+          </p>
+        )}
       </div>
 
       {/* Sipariş detayı */}
@@ -105,9 +145,18 @@ export default async function OrderConfirmationPage({
             <div className="mb-2 flex items-center gap-2 text-sm font-medium">
               <MapPin className="h-4 w-4 text-primary" /> Teslimat Adresi
             </div>
-            <p className="text-sm text-ink/80">{order.address}</p>
-            <p className="text-sm text-ink/80">{order.city} {order.postalCode}</p>
-            <p className="text-sm text-muted mt-1">{order.phone}</p>
+            {isOwner ? (
+              <>
+                <p className="text-sm text-ink/80">{order.address}</p>
+                <p className="text-sm text-ink/80">{order.city} {order.postalCode}</p>
+                <p className="text-sm text-muted mt-1">{order.phone}</p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-ink/80">{order.city}</p>
+                <p className="text-sm text-muted mt-1">{maskPhone(order.phone)}</p>
+              </>
+            )}
           </div>
           <div className="rounded-2xl bg-primary/5 p-4">
             <div className="mb-2 flex items-center gap-2 text-sm font-medium">
@@ -132,7 +181,7 @@ export default async function OrderConfirmationPage({
         <ol className="space-y-2 text-sm text-ink/80">
           <li>1. Siparişiniz hazırlanmaya başlanacak.</li>
           <li>2. Kargoya verildiğinde takip numarası e-posta ile iletilecek.</li>
-          <li>3. Tahmini teslimat: 1-3 iş günü.</li>
+          <li>3. Tahmini teslimat: İstanbul 1-3, tüm Türkiye 2-5 iş günü.</li>
         </ol>
       </div>
 

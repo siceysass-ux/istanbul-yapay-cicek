@@ -72,8 +72,8 @@ export function Product3DViewer({
   useEffect(() => {
     if (!isOpen || images.length === 0) return;
     const primaryUrl = images[0].url;
-    if (primaryUrl.startsWith("/products/") && primaryUrl.endsWith("/1.jpg")) {
-      setCutoutSrc(primaryUrl.replace(/\/1\.jpg$/, "/cutout.webp"));
+    if (primaryUrl.startsWith("/products/") && /\/1\.(jpe?g|webp)(\?.*)?$/.test(primaryUrl)) {
+      setCutoutSrc(primaryUrl.replace(/\/1\.(jpe?g|webp)(\?.*)?$/, "/cutout.webp"));
       return;
     }
     setCutoutSrc(primaryUrl);

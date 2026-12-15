@@ -281,7 +281,11 @@ async function main() {
   }
 
   // Admin kullanıcı
-  const adminPassword = await hash("admin123", 12);
+  // Seed şifresi koda yazılmaz: SEED_ADMIN_PASSWORD verilmezse rastgele üretilip konsola yazılır.
+  const seedPassword =
+    process.env.SEED_ADMIN_PASSWORD || require("crypto").randomBytes(12).toString("base64url");
+  if (!process.env.SEED_ADMIN_PASSWORD) console.log(`[seed] Admin şifresi: ${seedPassword}`);
+  const adminPassword = await hash(seedPassword, 12);
   await prisma.user.upsert({
     where: { email: "admin@dikeyyapaybahce.com" },
     update: {},
@@ -298,7 +302,7 @@ async function main() {
     { key: "site_name", value: "Çiçek Yapay" },
     { key: "phone", value: "0(507) 884 66 03" },
     { key: "email", value: "info@dikeyyapaybahce.com" },
-    { key: "address", value: "Nuripaşa Mah. Merve Cad. No:73/A, Zeytinburnu / İstanbul" },
+    { key: "address", value: "Nuripaşa Mah. Merv Cad. No:73/A, 34025 Zeytinburnu / İstanbul" },
     { key: "whatsapp", value: "905078846603" },
     { key: "free_shipping_threshold", value: "2000" },
     { key: "shipping_cost", value: "49" },

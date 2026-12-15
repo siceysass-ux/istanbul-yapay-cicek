@@ -28,6 +28,10 @@ export default async function AdminReviewsPage({
     <div className="space-y-6">
       <div>
         <h1 className="font-serif text-2xl font-semibold">Yorumlar</h1>
+        <p className="text-xs text-muted">
+          Müşteriler ürün sayfasından yorum yazar; burada onayladığınız yorumlar sitede yayınlanır. &quot;Doğrulanmış Alıcı&quot; rozeti
+          yalnızca müşterinin yazdığı e-posta bir siparişle eşleşirse otomatik verilir.
+        </p>
         <p className="text-sm text-muted">
           Bekleyen: {countMap.PENDING ?? 0} · Onaylı: {countMap.APPROVED ?? 0} · Reddedilen: {countMap.REJECTED ?? 0}
         </p>
@@ -60,8 +64,10 @@ export default async function AdminReviewsPage({
             <div key={r.id} className="rounded-2xl border border-primary/10 bg-white/60 p-5">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="font-medium text-sm">{r.product.name}</span>
+                  <div className="flex flex-wrap items-center gap-2 mb-2">
+                    <a href={`/urun/${r.product.slug}#yorumlar`} target="_blank" rel="noreferrer" className="font-medium text-sm hover:text-accent hover:underline">
+                      {r.product.name}
+                    </a>
                     <span className={`rounded-full px-2 py-0.5 text-xs ${
                       r.status === "PENDING" ? "bg-accent/20 text-accent" :
                       r.status === "APPROVED" ? "bg-primary/10 text-primary" :
@@ -69,12 +75,30 @@ export default async function AdminReviewsPage({
                     }`}>
                       {r.status === "PENDING" ? "Bekleyen" : r.status === "APPROVED" ? "Onaylı" : "Reddedilen"}
                     </span>
-                    <span className="text-xs text-muted">★ {r.rating}</span>
+                    <span className="text-xs font-semibold text-accent">{"★".repeat(r.rating)}<span className="text-primary/20">{"★".repeat(5 - r.rating)}</span></span>
+                    {r.verified && (
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">Doğrulanmış Alıcı</span>
+                    )}
                   </div>
                   {r.title && <p className="font-medium text-sm mb-1">{r.title}</p>}
-                  <p className="text-sm text-ink/80">{r.body}</p>
+                  <p className="whitespace-pre-line text-sm text-ink/80">{r.body}</p>
+                  {(() => {
+                    let imgs: string[] = [];
+                    try { imgs = JSON.parse(r.images); } catch {}
+                    return Array.isArray(imgs) && imgs.length > 0 ? (
+                      <div className="mt-2 flex gap-2">
+                        {imgs.map((src) => (
+                          <a key={src} href={src} target="_blank" rel="noreferrer" className="block h-20 w-20 overflow-hidden rounded-lg border border-primary/10">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={src} alt="Müşteri fotoğrafı" className="h-full w-full object-cover" />
+                          </a>
+                        ))}
+                      </div>
+                    ) : null;
+                  })()}
                   <p className="text-xs text-muted mt-2">
-                    {new Date(r.createdAt).toLocaleDateString("tr-TR")} · {r.userId}
+                    <strong className="text-ink/80">{r.authorName ?? "İsimsiz"}</strong>
+                    {r.authorLocation ? ` · ${r.authorLocation}` : ""} · {new Date(r.createdAt).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}
                   </p>
                 </div>
                 <ReviewActions id={r.id} status={r.status} />

@@ -3,47 +3,40 @@ import Image from "next/image";
 import Link from "next/link";
 import { CustomerSegments } from "@/components/shared/application-areas";
 import { Phone, Mail, MapPin, Clock, CheckCircle2, Building2 } from "lucide-react";
+import { getSellerInfo } from "@/lib/seller-server";
+import { REFERENCES as references } from "@/lib/references";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cicekyapay.com";
 
 export const metadata: Metadata = {
-  title: "Hakkımızda — 2019'dan Beri Yapay Ağaç ve Bitki Atölyesi",
+  title: "Hakkımızda — Zeytinburnu'ndan Yapay Ağaç ve Bitki Atölyesi",
   description:
-    "2019 yılından bu yana Zeytinburnu / İstanbul atölyemizde doğal gövdeli yapay ağaç, bonsai, saksılı bitki üretimi ve kurumsal dikey bahçe projeleri gerçekleştiriyoruz.",
+    "2022 yılından bu yana Zeytinburnu / İstanbul atölyemizde doğal gövdeli yapay ağaç, bonsai, saksılı bitki üretimi ve kurumsal dikey bahçe projeleri gerçekleştiriyoruz.",
   alternates: { canonical: `${SITE_URL}/hakkimizda` },
   openGraph: {
     title: "Hakkımızda — Çiçek Yapay",
     description:
-      "2019'dan bu yana doğal gövdeli yapay ağaç, saksılı bitki üretimi ve kurumsal dikey bahçe çözümleri.",
+      "2022'den bu yana doğal gövdeli yapay ağaç, saksılı bitki üretimi ve kurumsal dikey bahçe çözümleri.",
     url: `${SITE_URL}/hakkimizda`,
   },
 };
 
-const references = [
-  "Ağaoğlu Terrace — İstanbul",
-  "Colombia Coffee — İstanbul",
-  "Contemporary Modern Art Museum — İstanbul",
-  "Romatem Move — İstanbul",
-  "Dilek Pastanesi — İstanbul",
-  "Best Hotel — İstanbul",
-  "MOOM Lounge — İstanbul",
-  "Saray İnşaat — İstanbul",
-];
 
-export default function HakkimizdaPage() {
+export default async function HakkimizdaPage() {
+  const seller = await getSellerInfo();
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 lg:px-8">
       <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
         <div className="lg:col-span-7 space-y-4">
           <span className="inline-block rounded-full bg-accent/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-accent">
-            2019&apos;dan Beri İstanbul Zeytinburnu Atölyemizdeyiz
+            2022&apos;den Beri İstanbul Zeytinburnu Atölyemizdeyiz
           </span>
           <h1 className="font-serif text-3xl font-semibold sm:text-4xl text-ink">
-            Çiçek Yapay Botanik ve Dekorasyon
+            Çiçek Yapay
           </h1>
           <div className="space-y-4 text-ink/80 leading-relaxed text-sm sm:text-base">
             <p>
-              <strong>2019 yılında</strong> İstanbul Zeytinburnu&apos;ndaki üretim ve tasarım
+              <strong>2022 yılında</strong> İstanbul Zeytinburnu&apos;ndaki üretim ve tasarım
               atölyemizde faaliyetlerine başlayan <strong>Çiçek Yapay</strong>, gerçek doğal
               ağaç gövdeleri ve birinci sınıf ıslak dokulu (real-touch) yaprak/çiçek
               materyallerini bir araya getirerek uzun ömürlü iç ve dış mekan bitkileri üretmektedir.
@@ -75,7 +68,7 @@ export default function HakkimizdaPage() {
         <div className="lg:col-span-5 grid grid-cols-2 gap-3">
           <div className="relative aspect-[3/5] overflow-hidden rounded-2xl border border-primary/10 bg-cream-dark">
             <Image
-              src="/products/dogal-ahsap-govdeli-meyveli-yapay-zeytin-agaci-185-cm/1.jpg"
+              src="/products/dogal-ahsap-govdeli-meyveli-yapay-zeytin-agaci-185-cm/1.webp"
               alt="Doğal Ahşap Gövdeli Yapay Zeytin Ağacı Atölye Üretimi"
               fill
               sizes="(max-width: 1024px) 50vw, 240px"
@@ -84,7 +77,7 @@ export default function HakkimizdaPage() {
           </div>
           <div className="relative aspect-[3/5] overflow-hidden rounded-2xl border border-primary/10 bg-cream-dark mt-6">
             <Image
-              src="/products/gri-tas-saksida-kivrimli-govdeli-yapay-cam-bonsai-agaci-155-cm/1.jpg"
+              src="/products/gri-tas-saksida-kivrimli-govdeli-yapay-cam-bonsai-agaci-155-cm/1.webp"
               alt="Gri Taş Saksıda Kıvrımlı Yapay Çam Bonsai Atölye Üretimi"
               fill
               sizes="(max-width: 1024px) 50vw, 240px"
@@ -137,7 +130,11 @@ export default function HakkimizdaPage() {
             <MapPin className="h-5 w-5 text-accent shrink-0 mt-0.5" />
             <div>
               <div className="text-sm font-medium">Atölye ve Mağaza Adresi</div>
-              <p className="text-sm text-muted">Nuripaşa Mah. Merve Cad. No:73/A, 34025 Zeytinburnu / İstanbul</p>
+              <p className="text-sm text-muted">{seller.address}</p>
+              <p className="mt-1 text-xs text-muted">
+                Satıcı: {seller.displayName} · Vergi Dairesi: {seller.taxOffice} / VKN: {seller.vkn}
+                {seller.mersis ? ` · MERSİS No: ${seller.mersis}` : ""}
+              </p>
             </div>
           </div>
           <div className="flex items-start gap-3">

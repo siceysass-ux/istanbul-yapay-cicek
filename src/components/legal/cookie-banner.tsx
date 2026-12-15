@@ -1,80 +1,149 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Cookie, X } from "lucide-react";
-import { updateConsentMode } from "@/lib/analytics";
+import { applyConsent } from "@/lib/analytics";
+import {
+  OPEN_PREFERENCES_EVENT,
+  readConsent,
+  saveConsent,
+  type ConsentState,
+} from "@/lib/consent";
 
-const STORAGE_KEY = "dyc-cookie-consent";
+/**
+ * KVKK çerez onayı: ziyaretçi seçim yapana kadar Google ve Meta çerezleri kapalıdır
+ * (Consent Mode varsayılanı "denied", Meta Pixel "revoke"). Üç seçenek eşit görünür.
+ * Footer'daki "Çerez Tercihleri" bağlantısı banner'ı tercihler ekranıyla yeniden açar.
+ */
+
+const BUTTON =
+  "inline-flex min-h-10 flex-1 basis-0 items-center justify-center whitespace-nowrap rounded-full border border-ink/80 bg-white px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-ink hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:text-sm";
 
 export function CookieBanner() {
-  const [visible, setVisible] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [showPrefs, setShowPrefs] = useState(false);
+  const [analytics, setAnalytics] = useState(false);
+  const [marketing, setMarketing] = useState(false);
 
   useEffect(() => {
-    const consent = localStorage.getItem(STORAGE_KEY);
-    if (!consent) {
-      const timer = setTimeout(() => setVisible(true), 1500);
-      return () => clearTimeout(timer);
-    }
+    if (!readConsent()) setOpen(true);
+    const onOpen = () => {
+      const current = readConsent();
+      setAnalytics(current?.analytics ?? false);
+      setMarketing(current?.marketing ?? false);
+      setShowPrefs(true);
+      setOpen(true);
+    };
+    window.addEventListener(OPEN_PREFERENCES_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_PREFERENCES_EVENT, onOpen);
   }, []);
 
-  const accept = () => {
-    localStorage.setItem(STORAGE_KEY, "accepted");
-    updateConsentMode(true);
-    setVisible(false);
+  const decide = (state: ConsentState) => {
+    saveConsent(state);
+    applyConsent(state);
+    setOpen(false);
+    setShowPrefs(false);
   };
 
-  const reject = () => {
-    localStorage.setItem(STORAGE_KEY, "rejected");
-    updateConsentMode(false);
-    setVisible(false);
-  };
-
-  if (!visible) return null;
+  if (!open) return null;
 
   return (
-    <div className="fixed bottom-16 left-0 right-0 z-50 px-4 pb-4 lg:bottom-0">
-      <div className="mx-auto max-w-3xl rounded-2xl border border-primary/15 bg-white/95 p-5 shadow-2xl backdrop-blur">
-        <div className="flex items-start gap-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
-            <Cookie className="h-5 w-5" />
-          </div>
-          <div className="flex-1">
-            <p className="text-sm text-ink/85">
-              Alışveriş deneyiminizi iyileştirmek ve reklam performansını ölçümlemek için çerezler kullanıyoruz. Detaylı bilgi için{" "}
-              <Link href="/sayfalar/cerez-politikasi" className="text-accent hover:underline font-medium">
-                Çerez Politikası
-              </Link>{" "}
-              ve{" "}
-              <Link href="/sayfalar/kvkk-aydinlatma" className="text-accent hover:underline font-medium">
-                KVKK Aydınlatma Metni
-              </Link>{" "}
-              sayfalarımızı inceleyebilirsiniz.
-            </p>
-            <div className="mt-4 flex gap-3">
-              <button
-                onClick={accept}
-                className="rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-[#d9560b] transition-colors"
-              >
-                Kabul Et
-              </button>
-              <button
-                onClick={reject}
-                className="rounded-full border border-primary/20 px-5 py-2 text-sm font-medium text-ink hover:bg-primary/5 transition-colors"
-              >
-                Reddet
-              </button>
-            </div>
-          </div>
-          <button
-            onClick={reject}
-            className="text-muted hover:text-ink"
-            aria-label="Kapat"
-          >
-            <X className="h-5 w-5" />
+    <div
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="cookie-banner-title"
+      className="fixed inset-x-0 bottom-16 z-[60] px-2 pb-2 lg:bottom-0 lg:px-4 lg:pb-3"
+    >
+      <div className="mx-auto max-w-3xl rounded-2xl border border-primary/15 bg-white p-4 shadow-xl sm:p-5">
+        <h2 id="cookie-banner-title" className="sr-only">
+          Çerez tercihleri
+        </h2>
+        <p className="text-xs leading-relaxed text-ink/85 sm:text-sm">
+          Sitemizde zorunlu çerezlerin yanı sıra, onay vermeniz halinde Google ve Meta&apos;nın reklam ve
+          ölçüm çerezlerini kullanıyoruz. Ayrıntılar için{" "}
+          <Link href="/sayfalar/cerez-politikasi" className="font-semibold text-accent underline-offset-2 hover:underline">
+            Çerez Politikası
+          </Link>
+          &apos;na bakabilirsiniz.
+        </p>
+
+        {showPrefs && (
+          <fieldset className="mt-4 space-y-2 border-t border-primary/10 pt-4">
+            <legend className="sr-only">Çerez kategorileri</legend>
+            <PrefRow
+              title="Zorunlu çerezler"
+              desc="Sepet, oturum ve çerez tercihinizin saklanması. Site bunlarsız çalışmaz."
+              checked
+              disabled
+            />
+            <PrefRow
+              title="Analitik çerezler"
+              desc="Google Analytics ile ziyaret istatistikleri."
+              checked={analytics}
+              onChange={setAnalytics}
+            />
+            <PrefRow
+              title="Reklam çerezleri"
+              desc="Google Ads ve Meta (Facebook/Instagram) Pixel ile reklam ölçümü ve kişiselleştirme."
+              checked={marketing}
+              onChange={setMarketing}
+            />
+          </fieldset>
+        )}
+
+        <div className="mt-4 flex gap-2">
+          <button type="button" className={BUTTON} onClick={() => decide({ analytics: true, marketing: true })}>
+            Tümünü Kabul Et
           </button>
+          <button type="button" className={BUTTON} onClick={() => decide({ analytics: false, marketing: false })}>
+            Reddet
+          </button>
+          {showPrefs ? (
+            <button type="button" className={BUTTON} onClick={() => decide({ analytics, marketing })}>
+              Seçimi Kaydet
+            </button>
+          ) : (
+            <button type="button" className={BUTTON} onClick={() => setShowPrefs(true)}>
+              Tercihler
+            </button>
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+function PrefRow({
+  title,
+  desc,
+  checked,
+  disabled,
+  onChange,
+}: {
+  title: string;
+  desc: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange?: (v: boolean) => void;
+}) {
+  return (
+    <label
+      className={`flex items-start justify-between gap-4 rounded-xl bg-cream/60 px-3 py-2.5 ${disabled ? "cursor-default" : "cursor-pointer"}`}
+    >
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-ink">
+          {title}
+          {disabled && <span className="ml-2 text-[11px] font-medium text-muted">Her zaman açık</span>}
+        </span>
+        <span className="block text-xs text-ink/70">{desc}</span>
+      </span>
+      <input
+        type="checkbox"
+        className="mt-1 h-5 w-5 shrink-0 accent-accent"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange?.(e.target.checked)}
+      />
+    </label>
   );
 }

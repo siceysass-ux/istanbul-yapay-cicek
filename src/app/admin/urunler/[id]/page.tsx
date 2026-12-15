@@ -64,6 +64,7 @@ export default async function EditProductPage({
             name: v.name,
             priceDelta: v.priceDelta ?? 0,
             stock: v.stock,
+            image: v.image,
           })),
         }}
         submitLabel="Değişiklikleri Kaydet"

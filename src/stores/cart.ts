@@ -6,6 +6,7 @@ import { persist } from "zustand/middleware";
 export interface CartItem {
   id: string;
   variantId?: string;
+  sku?: string;
   slug: string;
   name: string;
   price: number;
@@ -26,6 +27,20 @@ interface CartStore {
   addItem: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
   removeItem: (id: string, variantId?: string) => void;
   updateQuantity: (id: string, variantId: string | undefined, quantity: number) => void;
+  syncItems: (
+    updates: {
+      id: string;
+      variantId?: string;
+      available: boolean;
+      slug?: string;
+      sku?: string;
+      name?: string;
+      price?: number;
+      basePrice?: number;
+      image?: string;
+      maxStock?: number;
+    }[]
+  ) => boolean;
   clear: () => void;
   setCoupon: (code: string | null, discount: number) => void;
   clearCoupon: () => void;
@@ -105,6 +120,39 @@ export const useCart = create<CartStore>()(
           items: nextItems,
           ...computeCartTotals(nextItems),
         });
+      },
+      syncItems: (updates) => {
+        const current = get().items;
+        let changed = false;
+        const next: CartItem[] = [];
+        for (const item of current) {
+          const u = updates.find((x) => x.id === item.id && x.variantId === item.variantId);
+          if (!u) {
+            next.push(item);
+            continue;
+          }
+          if (!u.available || u.maxStock === 0) {
+            changed = true;
+            continue;
+          }
+          const stock = u.maxStock ?? item.maxStock;
+          const quantity = stock > 0 ? Math.min(item.quantity, stock) : item.quantity;
+          const merged = {
+            ...item,
+            slug: u.slug ?? item.slug,
+            sku: u.sku ?? item.sku,
+            name: u.name ?? item.name,
+            price: u.price ?? item.price,
+            basePrice: u.basePrice ?? item.basePrice,
+            image: u.image || item.image,
+            maxStock: u.maxStock ?? item.maxStock,
+            quantity,
+          };
+          if (merged.price !== item.price || merged.name !== item.name || merged.quantity !== item.quantity) changed = true;
+          next.push(merged);
+        }
+        set({ items: next, ...computeCartTotals(next) });
+        return changed;
       },
       clear: () =>
         set({

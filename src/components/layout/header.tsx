@@ -15,25 +15,40 @@ import {
   Trees,
   Flower2,
   Sprout,
+  Leaf,
+  Package,
   ArrowUpRight,
   Building2,
+  Crown,
+  type LucideIcon,
 } from "lucide-react";
 import { useCart } from "@/stores/cart";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { SearchBar } from "@/components/layout/search-bar";
+import type { HeaderNavItem } from "@/lib/header-nav";
 
-const categoryNavItems = [
-  { label: "Yapay Ağaçlar", href: "/kategori/yapay-agac", icon: Trees, desc: "Zeytin, bambu, benjamin ve tropikal ağaçlar" },
-  { label: "Yapay Çiçekler", href: "/kategori/yapay-cicek", icon: Flower2, desc: "Sakura, begonvil, salkım ve çiçekli ağaçlar" },
-  { label: "Saksılı Bitkiler", href: "/kategori/saksi", icon: Sprout, desc: "Tasarım saksılı bitkiler ve bonsai koleksiyonu" },
-  { label: "Dev Çiçekler", href: "/kategori/dev-cicekler", icon: Sparkles, desc: "Dev ayaklı şakayık, lotus ve vitrin çiçekleri" },
-];
+const ICON_BY_SLUG: Record<string, LucideIcon> = {
+  "yapay-agac": Trees,
+  "saksisiz-agac": Trees,
+  "yapay-cicek": Flower2,
+  "dev-cicekler": Sparkles,
+  "yesil-bitkiler": Leaf,
+  "kaktus-sukulent": Sprout,
+  saksi: Package,
+};
+
+function iconFor(slug: string): LucideIcon {
+  if (ICON_BY_SLUG[slug]) return ICON_BY_SLUG[slug];
+  if (/(^|-)tac(lar)?(-|$)/.test(slug)) return Crown;
+  return Sparkles;
+}
 
 const B2B_SITE_URL = "https://dikeyyapaybahce.com/";
 
-export function Header() {
+export function Header({ navItems = [] }: { navItems?: HeaderNavItem[] }) {
+  const categoryNavItems = navItems.map((item) => ({ ...item, icon: iconFor(item.slug) }));
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -60,16 +75,19 @@ export function Header() {
     <>
       {/* Announcement bar */}
       <div className="bg-[#1e2426] text-white border-b border-accent/30 overflow-hidden">
-        <div className="flex whitespace-nowrap marquee py-2 text-xs font-medium tracking-wide">
+        <p className="py-2 text-center text-[11px] font-semibold tracking-wide sm:hidden">
+          Ücretsiz kargo · 14 gün iade · 12 taksit
+        </p>
+        <div className="hidden whitespace-nowrap marquee py-2 text-xs font-medium tracking-wide sm:flex">
           {[...Array(2)].map((_, i) => (
             <div key={i} className="flex items-center gap-8 px-4">
               <span>🚚 Tüm Ürünlerde Türkiye Geneli Ücretsiz Kargo</span>
               <span>⚡ İstanbul 1-3, Diğer İller 2-5 İş Gününde Teslim</span>
-              <span>� iyzico 3D Secure Güvenli Ödeme ve 12 Taksit İmkanı</span>
+              <span>🔒 iyzico 3D Secure Güvenli Ödeme ve 12 Taksit İmkanı</span>
               <span className="text-accent-light">✦ Doğal Gövdeli ve Gerçek Dokulu Koleksiyon</span>
               <span>🚚 Tüm Ürünlerde Türkiye Geneli Ücretsiz Kargo</span>
               <span>⚡ İstanbul 1-3, Diğer İller 2-5 İş Gününde Teslim</span>
-              <span>� iyzico 3D Secure Güvenli Ödeme ve 12 Taksit İmkanı</span>
+              <span>🔒 iyzico 3D Secure Güvenli Ödeme ve 12 Taksit İmkanı</span>
               <span className="text-accent-light">✦ Doğal Gövdeli ve Gerçek Dokulu Koleksiyon</span>
             </div>
           ))}
@@ -88,43 +106,10 @@ export function Header() {
             <BrandLogo variant="light" size="md" />
           </Link>
 
-          {/* Masaüstü Arama Çubuğu (Ürün veya kategori ara) */}
-          <div className="hidden md:block flex-1 max-w-xs lg:max-w-sm xl:max-w-md">
+          {/* Masaüstü Arama Çubuğu (Ürün veya kategori ara) — üst satırda ortada, esnek genişlik */}
+          <div className="hidden md:block min-w-0 flex-1 max-w-xl">
             <SearchBar />
           </div>
-
-          {/* Desktop nav — tek satır */}
-          <nav className="hidden xl:flex items-center justify-center gap-1 whitespace-nowrap">
-            {categoryNavItems.map((item) => {
-              const active = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-all",
-                    active
-                      ? "bg-accent text-white shadow-sm"
-                      : "text-ink/85 hover:bg-accent/10 hover:text-accent"
-                  )}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-
-            <Link
-              href="/iletisim"
-              className={cn(
-                "shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold transition-all",
-                pathname === "/iletisim"
-                  ? "bg-accent text-white"
-                  : "text-ink/75 hover:bg-accent/10 hover:text-accent"
-              )}
-            >
-              İletişim
-            </Link>
-          </nav>
 
           {/* Sağ Aksiyonlar: Kurumsal & Yüksek Metraj Dikey Bahçe Yönlendirmesi + Mobil Arama + Sepet */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -178,6 +163,53 @@ export function Header() {
             </Button>
           </div>
         </div>
+
+        {/* Kategori menüsü — masaüstünde ayrı satır: kategori sayısı ne olursa olsun üst satır taşmaz */}
+        <nav aria-label="Kategoriler" className="hidden xl:block border-t border-primary/8">
+          <div className="mx-auto flex max-w-7xl items-center justify-center gap-1 overflow-x-auto whitespace-nowrap px-8 py-1.5 no-scrollbar">
+            {categoryNavItems.map((item) => {
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-all",
+                    active
+                      ? "bg-accent text-white shadow-sm"
+                      : "text-ink/85 hover:bg-accent/10 hover:text-accent"
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+
+            <Link
+              href="/blog"
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-all",
+                pathname.startsWith("/blog")
+                  ? "bg-accent text-white"
+                  : "text-ink/75 hover:bg-accent/10 hover:text-accent"
+              )}
+            >
+              Blog
+            </Link>
+
+            <Link
+              href="/iletisim"
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-all",
+                pathname === "/iletisim"
+                  ? "bg-accent text-white"
+                  : "text-ink/75 hover:bg-accent/10 hover:text-accent"
+              )}
+            >
+              İletişim
+            </Link>
+          </div>
+        </nav>
 
         {/* Mobil Açılır Arama Çubuğu */}
         {mobileSearchOpen && (
@@ -306,13 +338,20 @@ export function Header() {
             </div>
 
             {/* Hızlı Bağlantılar */}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <Link
                 href="/hakkimizda"
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center justify-center rounded-xl border border-primary/10 bg-white/60 p-3 text-xs font-semibold text-ink/85 hover:bg-white"
               >
                 Hakkımızda
+              </Link>
+              <Link
+                href="/blog"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-center rounded-xl border border-primary/10 bg-white/60 p-3 text-xs font-semibold text-ink/85 hover:bg-white"
+              >
+                Blog
               </Link>
               <Link
                 href="/iletisim"

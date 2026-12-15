@@ -3,14 +3,19 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { getProductBySlug, getRelatedProducts } from "@/lib/queries";
-import { ProductGallery } from "@/components/product/product-gallery";
-import { ProductDetail } from "@/components/product/product-detail";
+import { ProductHero } from "@/components/product/product-hero";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductJsonLd, BreadcrumbJsonLd } from "@/components/seo/json-ld";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cicekyapay.com";
 
 export const revalidate = 300;
+
+// Boş liste: sayfalar derlemede değil ilk ziyarette üretilir ve önbelleğe alınır.
+// (generateStaticParams olmadan Next.js bu sayfayı her istekte yeniden üretiyordu.)
+export async function generateStaticParams() {
+  return [];
+}
 
 export async function generateMetadata({
   params,
@@ -30,9 +35,21 @@ export async function generateMetadata({
       : `${SITE_URL}${product.images[0].url}`
     : `${SITE_URL}/og-image.jpg`;
 
+  // Uzun ürün adlarında marka eki başlığı 60 karakterin üstüne taşıyor; o zaman eki atla.
+  const title =
+    product.name.length + " — Çiçek Yapay".length > 60 ? { absolute: product.name } : product.name;
+  // Kısa açıklamaları arama sonucu için anlamlı bir uzunluğa tamamla (110-160 karakter).
+  const baseDesc = (product.shortDesc ?? "").trim();
+  const description =
+    baseDesc.length >= 110
+      ? baseDesc
+      : `${baseDesc}${baseDesc && !/[.!?]$/.test(baseDesc) ? "." : ""} Ücretsiz kargo, 14 gün iade hakkı ve kartla güvenli ödeme.`
+          .trim()
+          .slice(0, 160);
+
   return {
-    title: product.name,
-    description: product.shortDesc,
+    title,
+    description,
     alternates: { canonical: canonicalUrl },
     openGraph: {
       title: `${product.name} — Çiçek Yapay`,
@@ -74,6 +91,7 @@ export default async function ProductPage({
           sku: product.sku,
           rating: product.rating,
           reviewCount: product.reviewCount,
+          reviews: product.reviews,
           inStock: product.stock > 0,
         }}
       />
@@ -98,17 +116,12 @@ export default async function ProductPage({
 
       {/* Ürün detay */}
       <div className="grid gap-5 sm:gap-8 lg:grid-cols-2 lg:gap-12">
-        <ProductGallery
-          images={product.images}
-          productName={product.name}
-          model3dUrl={product.model3dUrl}
-        />
-        <ProductDetail product={product} />
+        <ProductHero product={product} />
       </div>
 
       {/* İlgili ürünler */}
       {related.length > 0 && (
-        <section className="mt-12 sm:mt-20">
+        <section className="cv-auto [--cv-h:820px] mt-12 sm:mt-20">
           <h2 className="font-serif text-xl sm:text-2xl font-semibold mb-4 sm:mb-6">Benzer Ürünler</h2>
           <div className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-4">
             {related.map((p, i) => (

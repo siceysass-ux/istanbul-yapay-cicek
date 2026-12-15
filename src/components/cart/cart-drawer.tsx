@@ -18,7 +18,25 @@ export interface UpsellProduct {
   basePrice: number;
   stock: number;
   categoryName?: string;
+  categorySlug?: string;
+  sku?: string;
   image: string;
+}
+
+const COMPLEMENTARY = new Set(["saksi", "yesil-bitkiler", "kaktus-sukulent"]);
+
+/** Sepetteki ürünlerle aynı kategoriden veya tamamlayıcı (saksı, küçük bitki), sepetteki en pahalı üründen belirgin şekilde ucuz öneriler */
+export function pickRecommendations(catalog: UpsellProduct[], items: { id: string; price: number }[], limit = 4) {
+  const inCart = new Set(items.map((i) => i.id));
+  const cartCats = new Set(catalog.filter((p) => inCart.has(p.id)).map((p) => p.categorySlug));
+  const maxPrice = Math.max(0, ...items.map((i) => Number(i.price) || 0));
+  const cap = maxPrice > 0 ? maxPrice * 0.6 : Infinity;
+  return catalog
+    .filter((p) => p.id && !inCart.has(p.id) && p.price <= cap)
+    .map((p) => ({ p, s: (cartCats.has(p.categorySlug) ? 2 : 0) + (COMPLEMENTARY.has(p.categorySlug ?? "") ? 1 : 0) }))
+    .sort((a, b) => b.s - a.s || a.p.price - b.p.price)
+    .slice(0, limit)
+    .map((x) => x.p);
 }
 
 export function CartDrawer() {
@@ -51,13 +69,13 @@ export function CartDrawer() {
 
   // Sepette olmayan 4 tamamlayıcı/benzer ürünü seç
   const recommendations = useMemo(() => {
-    const inCartIds = new Set(items.map((i) => i.id));
-    return catalog.filter((p) => p.id && !inCartIds.has(p.id)).slice(0, 4);
+    return pickRecommendations(catalog, items);
   }, [catalog, items]);
 
   const handleQuickAdd = (p: UpsellProduct) => {
     addItem({
       id: p.id,
+      sku: p.sku,
       slug: p.slug,
       name: p.name,
       price: p.price,
@@ -67,6 +85,7 @@ export function CartDrawer() {
     });
     trackAddToCart({
       id: p.id,
+      sku: p.sku,
       name: p.name,
       price: p.price,
       quantity: 1,

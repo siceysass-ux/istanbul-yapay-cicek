@@ -8,6 +8,11 @@ export default async function AdminSettingsPage() {
   const map: Record<string, string> = {};
   for (const s of settings) map[s.key] = s.value;
 
+  // Gizli anahtar tarayıcıya gönderilmez; formda yalnızca "kayıtlı" bilgisi gösterilir.
+  const hasCapiToken = Boolean(map.meta_capi_token);
+  delete map.meta_capi_token;
+  if (hasCapiToken) map.__has_capi_token = "1";
+
   return (
     <div className="space-y-6">
       <div>

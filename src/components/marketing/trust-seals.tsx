@@ -20,12 +20,12 @@ const seals = [
   {
     icon: RotateCcw,
     title: "14 Gün İade Hakkı",
-    desc: "Orijinal ambalajda kolay iade",
+    desc: "14 gün içinde ücretsiz iade",
   },
   {
     icon: Truck,
     title: "Hızlı Teslimat",
-    desc: "1-3 iş gününde kargoda",
+    desc: "İstanbul 1-3, tüm Türkiye 2-5 iş günü",
   },
   {
     icon: Lock,

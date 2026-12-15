@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { Mail, Phone, MapPin, Clock, MessageCircle, Star, ExternalLink } from "lucide-react";
+import { Mail, Phone, MapPin, Clock, MessageCircle, Star, ExternalLink, Landmark } from "lucide-react";
+import { getSellerInfo } from "@/lib/seller-server";
+import { mapsEmbedUrl } from "@/lib/seller";
 import { ContactForm } from "@/components/home/contact-form";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cicekyapay.com";
@@ -17,7 +19,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function IletisimPage() {
+export default async function IletisimPage() {
+  const seller = await getSellerInfo();
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 lg:px-8">
       <div className="mb-10">
@@ -64,7 +67,13 @@ export default function IletisimPage() {
             { icon: Phone, title: "Telefon", value: "0(507) 884 66 03", sub: "Pazartesi - Cumartesi 09:00 - 18:00", href: "tel:+905078846603" },
             { icon: MessageCircle, title: "WhatsApp Destek", value: "0(507) 884 66 03", sub: "Hızlı yanıt için tıklayın", href: "https://wa.me/905078846603?text=Merhaba,%20%C3%BCr%C3%BCnleriniz%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum." },
             { icon: Mail, title: "E-posta", value: "info@cicekyapay.com", sub: "24 saat içinde yanıt", href: "mailto:info@cicekyapay.com" },
-            { icon: MapPin, title: "Atölye ve Mağaza Adresi", value: "Nuripaşa Mah. Merve Cad. No:73/A", sub: "34025 Zeytinburnu / İstanbul" },
+            { icon: MapPin, title: "Atölye ve Mağaza Adresi", value: seller.streetAddress, sub: `${seller.postalCode} ${seller.district} / ${seller.city}` },
+            {
+              icon: Landmark,
+              title: "Satıcı Bilgileri",
+              value: seller.displayName,
+              sub: `Vergi Dairesi: ${seller.taxOffice} / VKN: ${seller.vkn}${seller.mersis ? ` · MERSİS No: ${seller.mersis}` : ""}`,
+            },
             { icon: Clock, title: "Çalışma Saatleri", value: "09:00 - 18:00", sub: "Pazartesi - Cumartesi" },
           ].map((item) => (
             <div key={item.title} className="flex items-start gap-4 rounded-2xl border border-primary/10 bg-white p-5 shadow-2xs">
@@ -91,7 +100,7 @@ export default function IletisimPage() {
       {/* Google Maps — konum */}
       <div className="mt-10 overflow-hidden rounded-3xl border border-primary/10">
         <iframe
-          src="https://www.google.com/maps?q=Nuripa%C5%9Fa+Mah.+Merve+Cad.+No:73/A+Zeytinburnu+%C4%B0stanbul&output=embed"
+          src={mapsEmbedUrl(seller.address)}
           title="Çiçek Yapay Konum"
           width="100%"
           height="360"

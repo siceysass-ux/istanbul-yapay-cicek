@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
           sku: p.sku,
           price: p.discountPrice ?? p.basePrice,
           categoryName: p.category.name,
-          image: p.images[0]?.url || `/products/${p.slug}/1.jpg`,
+          image: p.images[0]?.url || `/products/${p.slug}/1.webp`,
         })),
         totalProducts: products.length,
       });
@@ -118,7 +118,7 @@ export async function GET(req: NextRequest) {
             sku: p.sku,
             price: p.discountPrice ?? p.basePrice,
             categoryName: p.category.name,
-            image: p.images[0]?.url || `/products/${p.slug}/1.jpg`,
+            image: p.images[0]?.url || `/products/${p.slug}/1.webp`,
           },
         };
       })

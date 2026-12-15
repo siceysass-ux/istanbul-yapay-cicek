@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/legal/legal-layout";
+import { SellerDetails } from "@/components/legal/seller-details";
+import { getSellerInfo } from "@/lib/seller-server";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cicekyapay.com";
 
@@ -16,7 +18,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function KvkkPage() {
+export default async function KvkkPage() {
+  const seller = await getSellerInfo();
   return (
     <LegalLayout title="KVKK Aydınlatma Metni" updatedAt="Ekim 2026">
       <h2>1. Veri Sorumlusunun Kimliği</h2>
@@ -25,12 +28,7 @@ export default function KvkkPage() {
         verileriniz, veri sorumlusu sıfatıyla aşağıda bilgileri bulunan işletmemiz tarafından
         işlenmektedir:
       </p>
-      <ul>
-        <li><strong>Veri Sorumlusu Unvanı:</strong> Çiçek Yapay Botanik ve Dekorasyon</li>
-        <li><strong>Adres:</strong> Nuripaşa Mah. Merve Cad. No:73/A, 34025 Zeytinburnu / İstanbul</li>
-        <li><strong>Telefon:</strong> 0(507) 884 66 03</li>
-        <li><strong>E-posta:</strong> info@cicekyapay.com</li>
-      </ul>
+      <SellerDetails seller={seller} nameLabel="Veri Sorumlusu" addressLabel="Adres" />
 
       <h2>2. İşlenen Kişisel Verileriniz</h2>
       <ul>
@@ -58,12 +56,30 @@ export default function KvkkPage() {
         <li>Çerez onayınız (Kabul Et) bulunması halinde reklam dönüşüm ölçümü amacıyla <strong>Google Ireland Limited (Google Ads / GA4)</strong> ve <strong>Meta Platforms Ireland Limited (Meta Pixel)</strong> sistemlerine aktarılabilmektedir.</li>
       </ul>
 
+      <h3>Yurt Dışına Aktarım (KVKK m. 9)</h3>
+      <ul>
+        <li>
+          <strong>Google ve Meta:</strong> Reklam ve ölçüm çerezleri yalnızca çerez bannerında
+          &ldquo;Tümünü Kabul Et&rdquo; ya da Tercihler&apos;den ilgili seçeneği işaretleyerek verdiğiniz
+          <strong> açık rıza</strong> ile çalışır. Bu durumda çerez ve cihaz verileriniz Google Ireland
+          Limited ve Meta Platforms Ireland Limited ile bunların ABD&apos;deki bağlı şirketlerinin
+          sunucularına aktarılabilir. Rızanızı dilediğiniz an sayfanın altındaki &ldquo;Çerez
+          Tercihleri&rdquo; bağlantısından geri alabilirsiniz.
+        </li>
+        <li>
+          <strong>E-posta ve barındırma:</strong> Sipariş bilgilendirme e-postaları (Resend) ve site
+          barındırma (Hostinger) hizmetlerinin sunucuları yurt dışında bulunabilir. Bu aktarımlar
+          sözleşmenin ifası için zorunlu olup KVKK m. 9&apos;da öngörülen aktarım mekanizmalarına
+          uygun şekilde yapılır.
+        </li>
+      </ul>
+
       <h2>5. KVKK Madde 11 Kapsamındaki Haklarınız ve Başvuru</h2>
       <p>
         KVKK&apos;nın 11. maddesi uyarınca kişisel verilerinizin işlenip işlenmediğini öğrenme,
         düzeltilmesini veya silinmesini talep etme ve zarara uğramanız halinde tazminat isteme
         haklarına sahipsiniz. Taleplerinizi yazılı olarak{" "}
-        <em>Nuripaşa Mah. Merve Cad. No:73/A, Zeytinburnu / İstanbul</em> adresimize elden/noter
+        <em>{seller.address}</em> adresimize elden/noter
         kanalıyla veya <strong>info@cicekyapay.com</strong> e-posta adresimize iletebilirsiniz.
       </p>
     </LegalLayout>

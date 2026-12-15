@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { updateSettingsAction } from "@/app/admin/ayarlar/actions";
+import { DEFAULT_SELLER } from "@/lib/seller";
 
 export function SettingsForm({ initial }: { initial: Record<string, string> }) {
   const [state, formAction, pending] = useActionState(
@@ -43,13 +44,43 @@ export function SettingsForm({ initial }: { initial: Record<string, string> }) {
           <label className="block text-sm font-medium mb-1.5">Adres</label>
           <Input
             name="address"
-            defaultValue={initial.address || "Nuripaşa Mah. Merve Cad. No:73/A, Zeytinburnu / İstanbul"}
-            placeholder="Adres"
+            defaultValue={initial.address || DEFAULT_SELLER.address}
+            placeholder={DEFAULT_SELLER.address}
           />
+          <p className="mt-1 text-xs text-muted">
+            Footer, iletişim, hakkımızda, sözleşmeler ve Google şemasında bu adres kullanılır (vergi levhasıyla aynı yazılmalı).
+          </p>
         </div>
         <div>
           <label className="block text-sm font-medium mb-1.5">WhatsApp Numarası (Ülke Kodu ile)</label>
           <Input name="whatsapp" defaultValue={initial.whatsapp || "905078846603"} placeholder="905078846603" />
+        </div>
+      </div>
+
+      {/* Satıcı (yasal) bilgileri — Mesafeli Sözleşmeler Yönetmeliği */}
+      <div className="rounded-2xl border border-primary/10 bg-white p-6 shadow-2xs space-y-4">
+        <h2 className="font-serif text-lg font-semibold">Satıcı Bilgileri (Yasal)</h2>
+        <p className="text-xs text-muted">
+          Mesafeli satış sözleşmesi, KVKK, gizlilik, iade sayfaları, footer ve iletişim sayfasında
+          &quot;Satıcı: Ad Soyad – Site Adı&quot; olarak gösterilir. Vergi levhasındaki bilgilerle aynı olmalıdır.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-sm font-medium mb-1.5">Satıcı Ad Soyad / Ticaret Unvanı</label>
+            <Input name="seller_legal_name" defaultValue={initial.seller_legal_name || DEFAULT_SELLER.legalName} />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1.5">Vergi Dairesi</label>
+            <Input name="seller_tax_office" defaultValue={initial.seller_tax_office || DEFAULT_SELLER.taxOffice} />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1.5">Vergi Kimlik No (VKN)</label>
+            <Input name="seller_vkn" inputMode="numeric" defaultValue={initial.seller_vkn || DEFAULT_SELLER.vkn} />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1.5">MERSİS No (varsa)</label>
+            <Input name="seller_mersis" defaultValue={initial.seller_mersis || ""} placeholder="Boş bırakılırsa gösterilmez" />
+          </div>
         </div>
       </div>
 
@@ -110,6 +141,40 @@ export function SettingsForm({ initial }: { initial: Record<string, string> }) {
               name="meta_pixel_id"
               defaultValue={initial.meta_pixel_id || ""}
               placeholder="Örn: 123456789012345"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium mb-1">
+              Meta Conversions API (CAPI) Erişim Anahtarı
+            </label>
+            <Input
+              name="meta_capi_token"
+              type="password"
+              autoComplete="new-password"
+              defaultValue=""
+              placeholder={
+                initial.__has_capi_token
+                  ? "Kayıtlı ✓ — değiştirmek için yenisini yapıştırın, boş bırakırsanız korunur"
+                  : "Events Manager > Pixel > Ayarlar > Erişim anahtarı oluştur"
+              }
+            />
+            <p className="mt-1 text-[11px] text-muted">
+              Sunucu tarafı ölçüm içindir; yalnızca sunucuda saklanır, sitede veya bu formda görünmez.
+            </p>
+            {initial.__has_capi_token && (
+              <label className="mt-2 flex items-center gap-2 text-[11px] text-muted">
+                <input type="checkbox" name="meta_capi_token_clear" /> Kayıtlı anahtarı sil
+              </label>
+            )}
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium mb-1">
+              Meta Test Olay Kodu (yalnızca test sırasında)
+            </label>
+            <Input
+              name="meta_test_event_code"
+              defaultValue={initial.meta_test_event_code || ""}
+              placeholder="Örn: TEST12345 — test bitince boşaltın"
             />
           </div>
         </div>

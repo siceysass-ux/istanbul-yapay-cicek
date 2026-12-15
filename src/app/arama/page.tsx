@@ -42,7 +42,7 @@ export default async function SearchPage({
       category: true,
       brand: true,
     },
-    orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   });
 
   const matched =
@@ -79,7 +79,7 @@ export default async function SearchPage({
             {[
               { label: "Yapay Ağaçlar", href: "/kategori/yapay-agac" },
               { label: "Yapay Çiçekler", href: "/kategori/yapay-cicek" },
-              { label: "Saksılı Bitkiler", href: "/kategori/saksi" },
+              { label: "Dekoratif Saksılar", href: "/kategori/saksi" },
               { label: "Dev Çiçekler", href: "/kategori/dev-cicekler" },
             ].map((c) => (
               <Link

@@ -14,6 +14,7 @@ export default async function AdminReportsPage() {
     topProductsRaw,
     recentOrders,
     statusBreakdown,
+    locationOrders,
   ] = await Promise.all([
     prisma.order.aggregate({
       _sum: { total: true },
@@ -41,7 +42,36 @@ export default async function AdminReportsPage() {
       _count: true,
       _sum: { total: true },
     }),
+    prisma.order.findMany({
+      where: { status: { in: ["PAID", "PROCESSING", "SHIPPED", "DELIVERED"] } },
+      select: { city: true, address: true, total: true },
+    }),
   ]);
+
+  // Şehir ve ilçe dağılımı: adres "... (İlçe / İl)" biçiminde kaydediliyor
+  const norm = (v: string) => {
+    const t = v.trim().toLocaleLowerCase("tr-TR");
+    return t ? t.charAt(0).toLocaleUpperCase("tr-TR") + t.slice(1) : "";
+  };
+  const cityMap = new Map<string, { count: number; revenue: number; districts: Map<string, number> }>();
+  for (const o of locationOrders) {
+    const m = o.address.match(/\(([^()]*?)\s*\/\s*([^()]*?)\)\s*$/);
+    const city = norm(o.city ?? m?.[2] ?? "") || "Belirtilmemiş";
+    const district = m?.[1] ? norm(m[1]) : "";
+    const row = cityMap.get(city) ?? { count: 0, revenue: 0, districts: new Map<string, number>() };
+    row.count += 1;
+    row.revenue += o.total;
+    if (district) row.districts.set(district, (row.districts.get(district) ?? 0) + 1);
+    cityMap.set(city, row);
+  }
+  const cityRows = [...cityMap.entries()]
+    .map(([city, r]) => ({
+      city,
+      count: r.count,
+      revenue: r.revenue,
+      districts: [...r.districts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
+    }))
+    .sort((a, b) => b.count - a.count);
 
   // En çok satan ürünler
   const productSales: Record<string, { name: string; qty: number; revenue: number }> = {};
@@ -125,6 +155,43 @@ export default async function AdminReportsPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Şehir ve ilçe dağılımı */}
+      <div className="rounded-2xl border border-primary/10 bg-white/60 p-6">
+        <h2 className="font-serif text-lg font-semibold">Siparişlerin Şehir ve İlçe Dağılımı</h2>
+        <p className="mb-4 text-xs text-muted">
+          Ödenmiş, hazırlanan, kargodaki ve teslim edilmiş siparişler. Şehre özel sayfa yalnızca
+          gerçek sipariş ve proje yoğunluğu olan yerler için açılmalıdır.
+        </p>
+        {cityRows.length === 0 ? (
+          <p className="py-4 text-center text-sm text-muted">Henüz ödenmiş sipariş yok.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs text-muted">
+                <tr>
+                  <th className="py-2 pr-4 font-medium">İl</th>
+                  <th className="py-2 pr-4 font-medium">Sipariş</th>
+                  <th className="py-2 pr-4 font-medium">Ciro</th>
+                  <th className="py-2 font-medium">En çok sipariş gelen ilçeler</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-primary/5">
+                {cityRows.map((r) => (
+                  <tr key={r.city}>
+                    <td className="py-2 pr-4 font-medium">{r.city}</td>
+                    <td className="py-2 pr-4">{r.count}</td>
+                    <td className="py-2 pr-4">{formatPrice(r.revenue)}</td>
+                    <td className="py-2 text-xs text-muted">
+                      {r.districts.length ? r.districts.map(([d, n]) => `${d} (${n})`).join(", ") : "-"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Sipariş durumu dağılımı */}

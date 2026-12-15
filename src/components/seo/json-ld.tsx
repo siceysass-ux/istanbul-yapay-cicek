@@ -1,31 +1,26 @@
-interface LocalBusinessData {
-  name: string;
-  phone: string;
-  email: string;
-  address: string;
-  whatsapp: string;
-}
+import type { SellerInfo } from "@/lib/seller";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cicekyapay.com";
 
-export function LocalBusinessJsonLd({ data }: { data: LocalBusinessData }) {
+export function LocalBusinessJsonLd({ seller }: { seller: SellerInfo }) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": ["HomeGoodsStore", "Organization"],
-    name: data.name,
-    legalName: "Çiçek Yapay Botanik ve Dekorasyon",
-    foundingDate: "2019",
-    telephone: data.phone,
-    email: data.email,
+    name: seller.brand,
+    legalName: seller.legalName,
+    taxID: seller.vkn,
+    foundingDate: seller.foundingYear,
+    telephone: seller.phone,
+    email: seller.email,
     url: SITE_URL,
     logo: `${SITE_URL}/logo.webp`,
     image: `${SITE_URL}/og-image.jpg`,
     address: {
       "@type": "PostalAddress",
-      streetAddress: "Nuripaşa Mah. Merve Cad. No:73/A",
-      addressLocality: "Zeytinburnu",
-      addressRegion: "İstanbul",
-      postalCode: "34025",
+      streetAddress: seller.streetAddress,
+      addressLocality: seller.district,
+      addressRegion: seller.city,
+      postalCode: seller.postalCode,
       addressCountry: "TR",
     },
     geo: {
@@ -50,7 +45,7 @@ export function LocalBusinessJsonLd({ data }: { data: LocalBusinessData }) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
     />
   );
 }
@@ -65,6 +60,7 @@ interface ProductData {
   sku: string;
   rating: number;
   reviewCount: number;
+  reviews?: { authorName: string | null; title: string | null; body: string; rating: number; createdAt: Date }[];
   inStock: boolean;
 }
 
@@ -105,8 +101,8 @@ export function ProductJsonLd({ product }: { product: ProductData }) {
           "@type": "ShippingDeliveryTime",
           handlingTime: {
             "@type": "QuantitativeValue",
-            minValue: 1,
-            maxValue: 2,
+            minValue: 0,
+            maxValue: 1,
             unitCode: "DAY",
           },
           transitTime: {
@@ -123,7 +119,7 @@ export function ProductJsonLd({ product }: { product: ProductData }) {
         returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
         merchantReturnDays: 14,
         returnMethod: "https://schema.org/ReturnByMail",
-        returnFees: "https://schema.org/ReturnShippingFees",
+        returnFees: "https://schema.org/FreeReturn",
       },
     },
   };
@@ -133,13 +129,25 @@ export function ProductJsonLd({ product }: { product: ProductData }) {
       "@type": "AggregateRating",
       ratingValue: product.rating,
       reviewCount: product.reviewCount,
+      bestRating: 5,
+      worstRating: 1,
     };
+    if (product.reviews?.length) {
+      jsonLd.review = product.reviews.slice(0, 5).map((r) => ({
+        "@type": "Review",
+        author: { "@type": "Person", name: r.authorName || "Müşteri" },
+        datePublished: new Date(r.createdAt).toISOString().slice(0, 10),
+        ...(r.title ? { name: r.title } : {}),
+        reviewBody: r.body,
+        reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+      }));
+    }
   }
 
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
     />
   );
 }
@@ -164,7 +172,7 @@ export function BreadcrumbJsonLd({ items }: { items: BreadcrumbItem[] }) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
     />
   );
 }
@@ -186,7 +194,7 @@ export function FaqJsonLd({ faqs }: { faqs: { q: string; a: string }[] }) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
     />
   );
 }

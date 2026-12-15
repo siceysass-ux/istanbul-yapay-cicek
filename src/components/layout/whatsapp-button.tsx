@@ -20,12 +20,12 @@ export function WhatsAppButton() {
       transition={{ delay: 1, type: "spring", stiffness: 200 }}
       whileHover={{ scale: 1.08 }}
       whileTap={{ scale: 0.95 }}
-      className="fixed bottom-20 right-3 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] shadow-lg shadow-[#25D366]/35 lg:bottom-6 lg:right-6 lg:h-14 lg:w-14"
+      className="wa-float fixed bottom-20 right-3 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] shadow-lg shadow-[#25D366]/35 lg:bottom-6 lg:right-6 lg:h-14 lg:w-14"
       aria-label="WhatsApp ile iletişim"
     >
       <span className="pointer-events-none absolute inset-0 rounded-full bg-[#25D366] animate-ping-slow opacity-25" />
       <Image
-        src="/whatsapp-optimized.png"
+        src="/whatsapp-optimized.webp"
         alt="WhatsApp"
         width={36}
         height={36}

@@ -1,4 +1,5 @@
-﻿import { prisma } from "@/lib/prisma";
+﻿import Link from "next/link";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,16 @@ export default async function AdminMediaPage() {
           {assets.length} medya · {productImages} ürün görseli · {projectCovers} proje görseli
         </p>
       </div>
+
+      <Link
+        href="/admin/anasayfa-banner"
+        className="flex items-center justify-between rounded-2xl border border-accent/30 bg-accent/5 p-4 text-sm hover:border-accent"
+      >
+        <span>
+          <b>Anasayfa banner (hero slayt) görselleri</b> artık kendi ekranından yüklenip düzenleniyor.
+        </span>
+        <span className="font-semibold text-accent">Banner&apos;ı düzenle →</span>
+      </Link>
 
       <div className="rounded-2xl border border-primary/10 bg-white/60 p-6">
         <h2 className="font-serif text-lg font-semibold mb-2">Medya Kütüphanesi</h2>

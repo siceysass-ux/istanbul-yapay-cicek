@@ -1,7 +1,7 @@
 ﻿import Link from "next/link";
 import { Plus, Search, Sparkles } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { ProductInlineRow } from "@/components/admin/product-inline-row";
+import { ProductSortableTable } from "@/components/admin/product-sortable-table";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +30,7 @@ export default async function AdminProductsPage({
     prisma.product.findMany({
       where,
       include: { category: true, brand: true, images: { orderBy: { order: "asc" }, take: 1 } },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     }),
     prisma.category.findMany({ orderBy: { order: "asc" } }),
   ]);
@@ -49,7 +49,7 @@ export default async function AdminProductsPage({
           <p className="mt-0.5 flex items-center gap-1.5 text-xs sm:text-sm text-muted">
             <Sparkles className="h-3.5 w-3.5 text-accent" />
             <span>
-              Toplam <strong>{products.length}</strong> ürün · Fiyat, stok, kategori, isim ve rozetlerin üzerine tıklayarak sayfadan çıkmadan anında değiştirebilirsiniz.
+              Toplam <strong>{products.length}</strong> ürün · Fiyat, stok, kategori, isim ve rozetlerin üzerine tıklayarak anında değiştirebilirsiniz. Sitedeki sırayı değiştirmek için satırı soldaki tutamaçtan sürükleyin veya oklarla taşıyın.
             </span>
           </p>
         </div>
@@ -103,6 +103,7 @@ export default async function AdminProductsPage({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-primary/10 bg-cream-dark/40 text-left text-muted text-xs">
+              <th className="p-3.5 pl-4 font-semibold">Sıra</th>
               <th className="p-3.5 font-semibold">Ürün (Tıkla &amp; Adı Düzenle)</th>
               <th className="p-3.5 font-semibold">Kategori (Hızlı Seç)</th>
               <th className="p-3.5 font-semibold">Fiyat (Tıkla &amp; Yaz)</th>
@@ -111,36 +112,23 @@ export default async function AdminProductsPage({
               <th className="p-3.5 font-semibold">İşlem</th>
             </tr>
           </thead>
-          <tbody>
-            {products.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="p-8 text-center text-muted">
-                  Ürün bulunamadı.
-                </td>
-              </tr>
-            ) : (
-              products.map((p) => (
-                <ProductInlineRow
-                  key={p.id}
-                  categories={categoryOptions}
-                  product={{
-                    id: p.id,
-                    name: p.name,
-                    slug: p.slug,
-                    sku: p.sku,
-                    basePrice: p.basePrice,
-                    discountPrice: p.discountPrice,
-                    stock: p.stock,
-                    isActive: p.isActive,
-                    isFeatured: p.isFeatured,
-                    isNew: p.isNew,
-                    categoryId: p.categoryId,
-                    imageUrl: p.images[0]?.url,
-                  }}
-                />
-              ))
-            )}
-          </tbody>
+          <ProductSortableTable
+            categories={categoryOptions}
+            products={products.map((p) => ({
+              id: p.id,
+              name: p.name,
+              slug: p.slug,
+              sku: p.sku,
+              basePrice: p.basePrice,
+              discountPrice: p.discountPrice,
+              stock: p.stock,
+              isActive: p.isActive,
+              isFeatured: p.isFeatured,
+              isNew: p.isNew,
+              categoryId: p.categoryId,
+              imageUrl: p.images[0]?.url,
+            }))}
+          />
         </table>
       </div>
     </div>

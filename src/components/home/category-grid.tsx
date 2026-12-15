@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import type { Category } from "@prisma/client";
 
@@ -22,16 +21,13 @@ const iconMap: Record<string, string> = {
 
 export function CategoryGrid({ categories }: { categories: Category[] }) {
   return (
-    <section className="mx-auto max-w-7xl px-4 pt-8 pb-4 lg:px-8">
+    <section className="cv-auto [--cv-h:360px] mx-auto max-w-7xl px-4 pt-8 pb-4 lg:px-8">
       {/* Yuvarlak ikon vitrini — wrap, ortalanmış */}
       <div className="flex flex-wrap justify-center gap-5 sm:gap-7 lg:gap-10">
           {categories.map((cat, i) => (
-            <motion.div
+            <div
               key={cat.id}
-              initial={{ opacity: 0, scale: 0.8 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ duration: 0.5, delay: i * 0.06, ease: [0.22, 1, 0.36, 1] }}
+              data-index={i}
               className="shrink-0"
             >
               <Link href={`/kategori/${cat.slug}`} className="group flex flex-col items-center gap-2">
@@ -61,7 +57,7 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
                   </h3>
                 </div>
               </Link>
-            </motion.div>
+            </div>
           ))}
       </div>
     </section>

@@ -1,15 +1,19 @@
 "use server";
 
+import { requireAdmin } from "@/lib/auth";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
+import { preferWebpUrl } from "@/lib/image-webp";
 
 export interface ProductVariantInput {
   type: string;
   name: string;
   priceDelta: number;
   stock: number;
+  image?: string | null;
 }
 
 export interface ProductFormInput {
@@ -33,6 +37,7 @@ export interface ProductFormInput {
 }
 
 export async function createProductAction(formData: FormData): Promise<{ error?: string }> {
+  await requireAdmin();
   const name = (formData.get("name") as string)?.trim();
   if (!name) return { error: "Ürün adı gerekli." };
 
@@ -58,18 +63,26 @@ export async function createProductAction(formData: FormData): Promise<{ error?:
   const model3dUrl = model3dUrlRaw || null;
   const tags = (formData.get("tags") as string)?.trim() ?? "";
   const imagesRaw = formData.get("images") as string;
-  const images = imagesRaw ? JSON.parse(imagesRaw) : [];
+  const images: { url: string; alt: string }[] = imagesRaw ? JSON.parse(imagesRaw) : [];
+  // Sunucuda webp karşılığı olan jpg/png adreslerini webp olarak kaydet
+  for (const img of images) img.url = await preferWebpUrl(img.url);
   const variantsRaw = formData.get("variants") as string;
   const variants: ProductVariantInput[] = variantsRaw ? JSON.parse(variantsRaw) : [];
+  for (const v of variants) if (v.image) v.image = await preferWebpUrl(v.image);
 
   if (!categoryId) return { error: "Kategori seçin." };
   if (!sku) return { error: "SKU gerekli." };
 
   try {
+    // Yeni ürün listenin en başında görünsün
+    const first = await prisma.product.aggregate({ _min: { sortOrder: true } });
+    const sortOrder = (first._min.sortOrder ?? 0) - 1;
+
     await prisma.product.create({
       data: {
         slug,
         name,
+        sortOrder,
         shortDesc,
         description,
         basePrice,
@@ -102,6 +115,7 @@ export async function createProductAction(formData: FormData): Promise<{ error?:
               sku: `${sku}-V${i + 1}`,
               stock: Math.max(0, Number(v.stock ?? stock)),
               priceDelta: Number(v.priceDelta ?? 0),
+              image: v.image?.trim() || null,
             })),
         },
       },
@@ -119,6 +133,7 @@ export async function createProductAction(formData: FormData): Promise<{ error?:
 }
 
 export async function updateProductAction(id: string, formData: FormData): Promise<{ error?: string }> {
+  await requireAdmin();
   const name = (formData.get("name") as string)?.trim();
   if (!name) return { error: "Ürün adı gerekli." };
 
@@ -140,9 +155,12 @@ export async function updateProductAction(id: string, formData: FormData): Promi
   const model3dUrl = model3dUrlRaw || null;
   const tags = (formData.get("tags") as string)?.trim() ?? "";
   const imagesRaw = formData.get("images") as string;
-  const images = imagesRaw ? JSON.parse(imagesRaw) : [];
+  const images: { url: string; alt: string }[] = imagesRaw ? JSON.parse(imagesRaw) : [];
+  // Sunucuda webp karşılığı olan jpg/png adreslerini webp olarak kaydet
+  for (const img of images) img.url = await preferWebpUrl(img.url);
   const variantsRaw = formData.get("variants") as string | null;
   const variants: ProductVariantInput[] | null = variantsRaw ? JSON.parse(variantsRaw) : null;
+  for (const v of variants ?? []) if (v.image) v.image = await preferWebpUrl(v.image);
 
   if (!categoryId) return { error: "Kategori seçin." };
   if (!sku) return { error: "SKU gerekli." };
@@ -199,6 +217,7 @@ export async function updateProductAction(id: string, formData: FormData): Promi
             sku: `${sku}-V${i + 1}`,
             stock: Math.max(0, Number(v.stock ?? stock)),
             priceDelta: Number(v.priceDelta ?? 0),
+            image: v.image?.trim() || null,
           })),
         });
       }
@@ -218,6 +237,7 @@ export async function updateProductAction(id: string, formData: FormData): Promi
 }
 
 export async function deleteProductAction(id: string): Promise<{ error?: string }> {
+  await requireAdmin();
   try {
     await prisma.product.delete({ where: { id } });
     revalidatePath("/");
@@ -246,6 +266,7 @@ export async function quickUpdateProductAction(
   id: string,
   patch: QuickUpdatePatch
 ): Promise<{ ok?: boolean; error?: string }> {
+  await requireAdmin();
   try {
     const data: Record<string, unknown> = {};
     if (typeof patch.name === "string" && patch.name.trim()) {
@@ -293,5 +314,58 @@ export async function quickUpdateProductAction(
   } catch (err) {
     console.error("Hızlı ürün güncelleme hatası:", err);
     return { error: "Güncellenemedi." };
+  }
+}
+
+/**
+ * Ürün sıralamasını kaydeder. `orderedIds` tüm listenin ya da filtrelenmiş
+ * (arama / kategori) bir alt kümenin yeni sırasıdır; alt kümede yalnızca bu
+ * ürünlerin kapladığı yerler kendi aralarında yer değiştirir.
+ */
+export async function reorderProductsAction(
+  orderedIds: string[]
+): Promise<{ ok?: boolean; error?: string }> {
+  await requireAdmin();
+  try {
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) return { ok: true };
+    const subset = new Set(orderedIds);
+    if (subset.size !== orderedIds.length) return { error: "Geçersiz sıralama." };
+
+    const all = await prisma.product.findMany({
+      select: { id: true, sortOrder: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+    });
+
+    const slots: number[] = [];
+    all.forEach((p, i) => {
+      if (subset.has(p.id)) slots.push(i);
+    });
+    if (slots.length !== orderedIds.length) {
+      return { error: "Liste güncel değil, sayfayı yenileyin." };
+    }
+
+    const next = all.map((p) => p.id);
+    slots.forEach((slot, k) => {
+      next[slot] = orderedIds[k];
+    });
+
+    const current = new Map(all.map((p) => [p.id, p.sortOrder]));
+    const updates = next
+      .map((id, index) => ({ id, index }))
+      .filter(({ id, index }) => current.get(id) !== index)
+      .map(({ id, index }) =>
+        prisma.product.update({ where: { id }, data: { sortOrder: index } })
+      );
+
+    if (updates.length > 0) await prisma.$transaction(updates);
+
+    revalidatePath("/");
+    revalidatePath("/kategori/[slug]", "page");
+    revalidatePath("/arama");
+    revalidatePath("/admin/urunler");
+    return { ok: true };
+  } catch (err) {
+    console.error("Ürün sıralama hatası:", err);
+    return { error: "Sıralama kaydedilemedi." };
   }
 }

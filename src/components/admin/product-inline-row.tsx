@@ -2,19 +2,32 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, Loader2, Minus, Plus, Star, Sparkles, ExternalLink, Pencil } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronsUp,
+  ChevronUp,
+  ExternalLink,
+  GripVertical,
+  Loader2,
+  Minus,
+  Pencil,
+  Plus,
+  Sparkles,
+  Star,
+} from "lucide-react";
 import { toast } from "sonner";
 import { formatPrice } from "@/lib/utils";
 import { quickUpdateProductAction, type QuickUpdatePatch } from "@/app/admin/urunler/actions";
 import { DeleteProductButton } from "@/components/admin/delete-product-button";
 
-interface CategoryOption {
+export interface CategoryOption {
   id: string;
   name: string;
   slug: string;
 }
 
-interface ProductRowData {
+export interface ProductRowData {
   id: string;
   name: string;
   slug: string;
@@ -29,14 +42,33 @@ interface ProductRowData {
   imageUrl?: string;
 }
 
+export interface RowSortControls {
+  index: number;
+  total: number;
+  saving: boolean;
+  isDragging: boolean;
+  isDragOver: boolean;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onMoveTop: () => void;
+  onDragStart: () => void;
+  onDragEnter: () => void;
+  onDrop: () => void;
+  onDragEnd: () => void;
+}
+
 export function ProductInlineRow({
   product,
   categories,
+  sort,
 }: {
   product: ProductRowData;
   categories: CategoryOption[];
+  sort?: RowSortControls;
 }) {
   const [pending, startTransition] = useTransition();
+  // Satır yalnızca tutamaçtan tutulunca sürüklenebilir; input'lar normal çalışır
+  const [dragArmed, setDragArmed] = useState(false);
 
   const [name, setName] = useState(product.name);
   const [editingName, setEditingName] = useState(false);
@@ -125,7 +157,95 @@ export function ProductInlineRow({
   };
 
   return (
-    <tr className="border-b border-primary/8 transition-colors hover:bg-primary/[0.03]">
+    <tr
+      draggable={!!sort && dragArmed}
+      onDragStart={(e) => {
+        if (!sort || !dragArmed) {
+          e.preventDefault();
+          return;
+        }
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", product.id);
+        sort.onDragStart();
+      }}
+      onDragEnter={sort ? () => sort.onDragEnter() : undefined}
+      onDragOver={
+        sort
+          ? (e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+            }
+          : undefined
+      }
+      onDrop={
+        sort
+          ? (e) => {
+              e.preventDefault();
+              sort.onDrop();
+            }
+          : undefined
+      }
+      onDragEnd={() => {
+        setDragArmed(false);
+        sort?.onDragEnd();
+      }}
+      className={`border-b border-primary/8 transition-colors hover:bg-primary/[0.03] ${
+        sort?.isDragging ? "opacity-40" : ""
+      } ${sort?.isDragOver ? "bg-accent/10 outline-2 -outline-offset-2 outline-dashed outline-accent" : ""}`}
+    >
+      {/* 0. Sıra — sürükle bırak tutamacı + yukarı / aşağı */}
+      {sort && (
+        <td className="p-2 pl-3 align-middle">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onPointerDown={() => setDragArmed(true)}
+              onPointerUp={() => setDragArmed(false)}
+              className="flex h-8 w-6 cursor-grab items-center justify-center rounded-md text-muted hover:bg-primary/8 hover:text-ink active:cursor-grabbing"
+              title="Basılı tutup sürükleyerek yerini değiştirin"
+              aria-label="Sürükleyerek taşı"
+            >
+              <GripVertical className="h-4 w-4" />
+            </button>
+            <div className="flex flex-col items-center">
+              <button
+                type="button"
+                onClick={sort.onMoveUp}
+                disabled={sort.index === 0}
+                className="flex h-5 w-6 items-center justify-center rounded text-muted hover:bg-primary/8 hover:text-accent disabled:opacity-25"
+                title="Bir yukarı taşı"
+                aria-label="Bir yukarı taşı"
+              >
+                <ChevronUp className="h-3.5 w-3.5" />
+              </button>
+              <span className="font-price text-[11px] font-bold leading-none text-ink">
+                {sort.index + 1}
+              </span>
+              <button
+                type="button"
+                onClick={sort.onMoveDown}
+                disabled={sort.index === sort.total - 1}
+                className="flex h-5 w-6 items-center justify-center rounded text-muted hover:bg-primary/8 hover:text-accent disabled:opacity-25"
+                title="Bir aşağı taşı"
+                aria-label="Bir aşağı taşı"
+              >
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={sort.onMoveTop}
+              disabled={sort.index === 0}
+              className="flex h-7 w-6 items-center justify-center rounded text-muted hover:bg-primary/8 hover:text-accent disabled:opacity-25"
+              title="En üste taşı"
+              aria-label="En üste taşı"
+            >
+              <ChevronsUp className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </td>
+      )}
+
       {/* 1. Ürün Görseli + Tıklayınca Düzenlenen İsim */}
       <td className="p-3.5">
         <div className="flex items-center gap-3">
@@ -363,7 +483,9 @@ export function ProductInlineRow({
       {/* 6. İşlemler */}
       <td className="p-3.5">
         <div className="flex items-center gap-3">
-          {pending && <Loader2 className="h-4 w-4 animate-spin text-accent" />}
+          {(pending || (sort?.saving ?? false)) && (
+            <Loader2 className="h-4 w-4 animate-spin text-accent" />
+          )}
           <Link
             href={`/admin/urunler/${product.id}`}
             className="rounded-lg border border-primary/15 bg-white px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-accent hover:text-accent transition-colors"

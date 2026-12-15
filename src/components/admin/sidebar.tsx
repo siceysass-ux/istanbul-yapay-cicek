@@ -17,6 +17,9 @@ import {
   ChevronRight,
   ExternalLink,
   Mail,
+  DatabaseBackup,
+  Newspaper,
+  GalleryHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/app/admin/login/actions";
@@ -26,13 +29,16 @@ export const adminMenu = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Ürünler (Hızlı Düzenle)", href: "/admin/urunler", icon: Package },
   { label: "Kategoriler", href: "/admin/kategoriler", icon: FolderTree },
+  { label: "Anasayfa Banner", href: "/admin/anasayfa-banner", icon: GalleryHorizontal },
   { label: "Siparişler", href: "/admin/siparisler", icon: ShoppingCart },
   { label: "Kargo Takibi", href: "/admin/kargo", icon: Truck },
   { label: "Kampanyalar ve Kuponlar", href: "/admin/kampanyalar", icon: Tag },
+  { label: "Blog Yazıları", href: "/admin/blog", icon: Newspaper },
   { label: "Ürün Yorumları", href: "/admin/yorumlar", icon: MessageSquare },
   { label: "İletişim Mesajları", href: "/admin/mesajlar", icon: Mail },
   { label: "Müşteriler", href: "/admin/musteriler", icon: Users },
   { label: "Satış Raporları", href: "/admin/raporlar", icon: BarChart3 },
+  { label: "Yedekler ve Geri Yükleme", href: "/admin/yedekler", icon: DatabaseBackup },
   { label: "Ayarlar ve Şifre", href: "/admin/ayarlar", icon: Settings },
 ];
 

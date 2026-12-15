@@ -35,6 +35,28 @@ export default async function AdminOrderDetailPage({
     items = [];
   }
 
+  // Teslim edilen siparişte müşteriden WhatsApp ile yorum isteme bağlantısı
+  const productIds = [...new Set(items.map((i) => i.productId).filter((x): x is string => Boolean(x)))];
+  const reviewProducts = productIds.length
+    ? await prisma.product.findMany({
+        where: { id: { in: productIds }, isActive: true },
+        select: { name: true, slug: true },
+      })
+    : [];
+  const waDigits = (order.phone ?? "").replace(/\D/g, "").replace(/^0/, "");
+  const waNumber = waDigits.length === 10 ? `90${waDigits}` : waDigits;
+  const reviewWhatsappUrl =
+    order.status === "DELIVERED" && waNumber && reviewProducts.length
+      ? `https://wa.me/${waNumber}?text=${encodeURIComponent(
+          [
+            `Merhaba, ${order.orderNumber} numaralı Çiçek Yapay siparişiniz teslim edildi. Ürünü nasıl buldunuz?`,
+            "Birkaç cümlelik yorumunuz ve bir fotoğrafınız diğer müşterilerimize çok yardımcı olur:",
+            ...reviewProducts.map((p) => `• ${p.name}: https://cicekyapay.com/urun/${p.slug}#yorum-yaz`),
+            "Teşekkür ederiz!",
+          ].join("\n")
+        )}`
+      : null;
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
@@ -117,9 +139,45 @@ export default async function AdminOrderDetailPage({
           <div className="rounded-2xl border border-primary/10 bg-white p-6 shadow-2xs">
             <h2 className="font-serif text-lg font-semibold mb-4">Müşteri Bilgileri</h2>
             <div className="space-y-2 text-sm">
+              <div><span className="text-muted">Ad Soyad:</span> {order.customerName ?? "-"}</div>
               <div><span className="text-muted">E-posta:</span> {order.email ?? "-"}</div>
               <div><span className="text-muted">Telefon:</span> {order.phone ?? "-"}</div>
             </div>
+            {reviewWhatsappUrl && (
+              <a
+                href={reviewWhatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex items-center rounded-xl bg-[#25D366] px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+              >
+                WhatsApp ile yorum iste
+              </a>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-primary/10 bg-white p-6 shadow-2xs">
+            <h2 className="font-serif text-lg font-semibold mb-2">Sözleşme Onay Kaydı</h2>
+            {order.contractAcceptedAt ? (
+              <div className="space-y-1 text-sm">
+                <div>
+                  <span className="text-muted">Onay zamanı:</span>{" "}
+                  {new Date(order.contractAcceptedAt).toLocaleString("tr-TR")}
+                </div>
+                <div><span className="text-muted">IP:</span> {order.contractIp ?? "-"}</div>
+                {order.preInfo && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-xs font-semibold text-accent">
+                      Ön Bilgilendirme Formu nüshası
+                    </summary>
+                    <pre className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-cream-dark/30 p-3 font-sans text-[11px] leading-relaxed">
+                      {order.preInfo}
+                    </pre>
+                  </details>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-muted">Bu sipariş, onay kaydı tutulmaya başlanmadan önce verilmiş.</p>
+            )}
           </div>
 
           <div className="rounded-2xl border border-primary/10 bg-white p-6 shadow-2xs">

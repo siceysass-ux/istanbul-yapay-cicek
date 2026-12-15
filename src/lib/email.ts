@@ -5,6 +5,8 @@
  * Resend API anahtarı yoksa, e-posta log'lanır (geliştirme modu).
  */
 
+import { DEFAULT_SELLER } from "@/lib/seller";
+
 const RESEND_API_KEY = process.env.RESEND_API_KEY ?? "";
 const RESEND_FROM = process.env.RESEND_FROM_EMAIL ?? "Çiçek Yapay <info@cicekyapay.com>";
 
@@ -59,13 +61,23 @@ export async function sendOrderConfirmationEmail(
   email: string,
   orderNumber: string,
   total: number,
-  items: { name: string; price: number; quantity: number }[]
+  items: { name: string; price: number; quantity: number }[],
+  preInfo?: string | null
 ): Promise<boolean> {
+  const esc = (v: string) =>
+    v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const preInfoHtml = preInfo
+    ? `<div style="margin:24px 0">
+            <p style="color:#202010;font-size:14px;font-weight:bold;margin:0 0 8px">Ön Bilgilendirme Formu ve Mesafeli Satış Sözleşmesi (onayladığınız nüsha)</p>
+            <pre style="white-space:pre-wrap;font-family:Arial,sans-serif;font-size:12px;line-height:1.5;color:#504030;background:#faf6ef;border:1px solid #e0d0b0;border-radius:12px;padding:16px;margin:0">${esc(preInfo)}</pre>
+            <p style="color:#807060;font-size:12px;margin:8px 0 0">Mesafeli Satış Sözleşmesi'nin tam metni: <a href="https://cicekyapay.com/sayfalar/mesafeli-satis-sozlesmesi">cicekyapay.com/sayfalar/mesafeli-satis-sozlesmesi</a></p>
+          </div>`
+    : "";
   const itemsHtml = items
     .map(
       (item) =>
         `<tr>
-          <td style="padding:8px;border-bottom:1px solid #e0d0b0">${item.name}</td>
+          <td style="padding:8px;border-bottom:1px solid #e0d0b0">${esc(item.name)}</td>
           <td style="padding:8px;border-bottom:1px solid #e0d0b0;text-align:center">${item.quantity}</td>
           <td style="padding:8px;border-bottom:1px solid #e0d0b0;text-align:right">${(item.price * item.quantity).toLocaleString("tr-TR")}₺</td>
         </tr>`
@@ -118,6 +130,8 @@ export async function sendOrderConfirmationEmail(
             </p>
           </div>
 
+          ${preInfoHtml}
+
           <div style="text-align:center;margin:32px 0">
             <a href="${process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"}/siparis/${orderNumber}"
                style="background:#2a2520;color:#f5ede0;padding:12px 32px;border-radius:24px;text-decoration:none;font-size:14px;display:inline-block">
@@ -127,8 +141,8 @@ export async function sendOrderConfirmationEmail(
 
           <div style="border-top:1px solid #e0d0b0;padding-top:24px;margin-top:24px">
             <p style="color:#807060;font-size:12px;text-align:center">
-              Çiçek Yapay<br>
-              Nuripaşa Mah. Merve Cad. No:73/A, Zeytinburnu / İstanbul<br>
+              Çiçek Yapay · Satıcı: ${DEFAULT_SELLER.displayName}<br>
+              ${DEFAULT_SELLER.address}<br>
               0(507) 884 66 03 · info@cicekyapay.com
             </p>
           </div>
@@ -183,6 +197,54 @@ export async function sendShippingEmail(
     subject: `Kargo Bilgisi — ${orderNumber}`,
     html,
   });
+}
+
+/**
+ * Teslimattan sonra yorum isteği — yalnızca gerçek siparişi teslim edilen müşteriye gider.
+ */
+export async function sendReviewRequestEmail(
+  email: string,
+  orderNumber: string,
+  products: { name: string; url: string }[]
+): Promise<boolean> {
+  if (products.length === 0) return false;
+  const esc = (v: string) =>
+    v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const list = products
+    .map(
+      (p) => `<li style="margin:0 0 10px">
+            <span style="color:#202010;font-size:14px">${esc(p.name)}</span><br>
+            <a href="${esc(p.url)}#yorum-yaz" style="color:#8a6d3b;font-size:13px">Bu ürünü değerlendir →</a>
+          </li>`
+    )
+    .join("");
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="margin:0;padding:0;background:#f5ede0;font-family:Georgia,serif">
+      <div style="max-width:600px;margin:20px auto;background:#fff;border-radius:16px;overflow:hidden">
+        <div style="background:#2a2520;padding:32px;text-align:center">
+          <h1 style="color:#f5ede0;margin:0;font-size:22px">Ürününüz nasıl?</h1>
+        </div>
+        <div style="padding:32px">
+          <p style="color:#202010">Merhaba,</p>
+          <p style="color:#807060;font-size:14px;line-height:1.6">
+            <strong style="color:#2a2520">${esc(orderNumber)}</strong> numaralı siparişiniz teslim edildi.
+            Ürünü mekanınızda nasıl buldunuz? Birkaç cümlelik yorumunuz ve bir fotoğrafınız,
+            diğer müşterilerin doğru ürünü seçmesine çok yardımcı olur.
+          </p>
+          <ul style="padding-left:18px;margin:24px 0">${list}</ul>
+          <p style="color:#807060;font-size:12px;line-height:1.6">
+            Olumlu ya da olumsuz, tüm gerçek yorumlar yayınlanır. Bir sorun yaşadıysanız
+            0(507) 884 66 03 WhatsApp hattımızdan bize hemen ulaşabilirsiniz.
+          </p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+  return sendEmail({ to: email, subject: `Siparişinizi değerlendirir misiniz? — ${orderNumber}`, html });
 }
 
 /**

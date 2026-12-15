@@ -45,7 +45,7 @@ export async function GET() {
       return `    <item>
       <g:id>${escapeXml(p.sku)}</g:id>
       <g:title>${escapeXml(p.name)}</g:title>
-      <g:description>${escapeXml(p.shortDesc || p.description)}</g:description>
+      <g:description>${escapeXml((p.description || p.shortDesc).split("\n").filter((l) => !/ürün kodu\s*\/\s*grup/i.test(l)).join(" ").trim().slice(0, 4900))}</g:description>
       <g:link>${escapeXml(`${SITE_URL}/urun/${p.slug}`)}</g:link>
       <g:image_link>${escapeXml(primaryImg)}</g:image_link>
 ${additionalImgs ? additionalImgs + "\n" : ""}      <g:condition>new</g:condition>
@@ -59,6 +59,10 @@ ${additionalImgs ? additionalImgs + "\n" : ""}      <g:condition>new</g:conditio
         <g:country>TR</g:country>
         <g:service>Standart Kargo</g:service>
         <g:price>${shippingPrice}</g:price>
+        <g:min_handling_time>0</g:min_handling_time>
+        <g:max_handling_time>1</g:max_handling_time>
+        <g:min_transit_time>1</g:min_transit_time>
+        <g:max_transit_time>4</g:max_transit_time>
       </g:shipping>
     </item>`;
     })

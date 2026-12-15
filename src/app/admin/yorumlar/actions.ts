@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAdmin } from "@/lib/auth";
+
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 
@@ -26,10 +28,11 @@ async function syncProductReviewStats(productId: string) {
 }
 
 export async function approveReviewAction(id: string): Promise<{ error?: string }> {
+  await requireAdmin();
   try {
     const rev = await prisma.review.update({
       where: { id },
-      data: { status: "APPROVED", verified: true },
+      data: { status: "APPROVED" }, // "Doğrulanmış Alıcı" yalnızca sipariş e-postası eşleşirse (API) verilir
     });
     await syncProductReviewStats(rev.productId);
     return {};
@@ -40,6 +43,7 @@ export async function approveReviewAction(id: string): Promise<{ error?: string 
 }
 
 export async function rejectReviewAction(id: string): Promise<{ error?: string }> {
+  await requireAdmin();
   try {
     const rev = await prisma.review.update({
       where: { id },
@@ -54,6 +58,7 @@ export async function rejectReviewAction(id: string): Promise<{ error?: string }
 }
 
 export async function deleteReviewAction(id: string): Promise<{ error?: string }> {
+  await requireAdmin();
   try {
     const rev = await prisma.review.delete({ where: { id } });
     await syncProductReviewStats(rev.productId);

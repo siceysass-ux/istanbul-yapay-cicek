@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/legal/legal-layout";
+import { getSellerInfo } from "@/lib/seller-server";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cicekyapay.com";
 
@@ -16,9 +17,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function IadeKosullariPage() {
+export default async function IadeKosullariPage() {
+  const seller = await getSellerInfo();
   return (
-    <LegalLayout title="İade ve Değişim Koşulları" updatedAt="Ekim 2026">
+    <LegalLayout title="İade ve Değişim Koşulları" updatedAt="Kasım 2026">
       <h2>1. 14 Gün Cayma ve İade Hakkı</h2>
       <p>
         6502 sayılı Tüketicinin Korunması Hakkında Kanun ve Mesafeli Sözleşmeler Yönetmeliği
@@ -28,8 +30,8 @@ export default function IadeKosullariPage() {
 
       <h2>2. İade Kabul Şartları</h2>
       <ul>
-        <li>İade edilecek ürünün kullanılmamış, dış mekanda yıpranmamış ve tekrar satılabilir özelliğini kaybetmemiş olması gerekir.</li>
-        <li>Ürün, saksısı, koruyucu ambalajı ve faturası (kurumsal alımlarda iade faturası) ile birlikte eksiksiz gönderilmelidir.</li>
+        <li>Ürünü kutusundan çıkarıp incelemeniz ve denemeniz cayma hakkınızı ortadan kaldırmaz. Yalnızca ürünün olağan kullanımı dışındaki kullanımdan kaynaklanan değişiklik ve bozulmalardan (Mesafeli Sözleşmeler Yönetmeliği m.13) tüketici sorumludur.</li>
+        <li>Ürünün mümkünse saksısı ve koruyucu ambalajıyla birlikte gönderilmesini rica ederiz; kurumsal (faturalı) alımlarda iade faturası düzenlenmelidir.</li>
         <li>Müşterinin özel ölçü veya mekana özel üretim talebiyle hazırlanan projeli ürünlerde cayma hakkı kapsamı dışındadır.</li>
       </ul>
 
@@ -42,26 +44,28 @@ export default function IadeKosullariPage() {
         </li>
         <li>
           <strong>İade Gönderim Adresi:</strong>{" "}
-          <em>Çiçek Yapay Botanik ve Dekorasyon — Nuripaşa Mah. Merve Cad. No:73/A, 34025 Zeytinburnu / İstanbul</em>
+          <em>{seller.displayName} — {seller.address}</em>
         </li>
       </ul>
 
       <h2>4. Geri Ödeme Süreci</h2>
       <ul>
         <li>
-          <strong>Kredi / Banka Kartı ile Ödemeler:</strong> Ürün iade adresimize ulaşıp kontrol
-          edildikten sonra en geç <strong>7 iş günü</strong> içinde iade tutarı iyzico üzerinden
-          ödemeyi yaptığınız karta iade edilir. Banka süreçlerine bağlı olarak ekstrenize yansıması
-          2-5 iş günü sürebilir.
+          <strong>Kredi / Banka Kartı ile Ödemeler:</strong> Cayma bildiriminizin bize ulaştığı tarihten
+          itibaren en geç <strong>14 gün</strong> içinde, ürünün iade için kargoya teslim edildiğinin
+          tarafımıza ulaşmasıyla birlikte, ödenen tutarın tamamı iyzico üzerinden ödemeyi yaptığınız karta
+          iade edilir. Banka süreçlerine bağlı olarak ekstrenize yansıması birkaç iş günü sürebilir.
         </li>
       </ul>
 
       <h2>5. Kargo Ücreti ve Hasarlı Teslimat</h2>
       <p>
-        Keyfi cayma hakkı kullanımlarında iade kargo gönderim bedeli Alıcı&apos;ya aittir. Ayıplı,
-        kusurlu veya kargoda hasar görmüş ürünlerde ise (teslimattan itibaren 3 iş günü içinde
-        fotoğrafla bildirilmesi kaydıyla) gidiş-dönüş kargo ücreti tamamen Satıcı tarafından
-        karşılanır ve ücretsiz yeni ürün gönderimi veya tam ücret iadesi yapılır.
+        Cayma hakkı kapsamındaki iadelerde, iade başvurunuz sonrasında tarafımızca bildirilen anlaşmalı
+        kargo firması ve iade kodu ile gönderilen ürünlerin iade kargo bedeli <strong>Satıcı tarafından
+        karşılanır</strong>; Alıcı&apos;dan ek bir ücret talep edilmez. Ayıplı, kusurlu veya kargoda hasar görmüş
+        ürünlerde de gidiş-dönüş kargo ücreti Satıcı&apos;ya aittir ve yasal seçimlik haklarınız çerçevesinde
+        ürün değişimi, onarım, bedel indirimi veya tam ücret iadesi yapılır. Hasarlı teslimatlarda sürecin
+        hızlı ilerlemesi için durumu fotoğrafla en kısa sürede bize bildirmenizi rica ederiz.
       </p>
     </LegalLayout>
   );

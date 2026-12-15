@@ -3,7 +3,7 @@
 import { useState, useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, Plus, Trash2, Layers } from "lucide-react";
+import { Loader2, Plus, Trash2, Layers, Upload } from "lucide-react";
 import type { Category, Brand } from "@prisma/client";
 import type { ProductFormInput, ProductVariantInput } from "@/app/admin/urunler/actions";
 
@@ -23,6 +23,7 @@ interface VariantGroupState {
     name: string;
     optionPrice: string;
     stock: number;
+    image: string;
   }[];
 }
 
@@ -47,6 +48,7 @@ function buildInitialGroups(
       name: v.name,
       optionPrice: String(finalPrice),
       stock: v.stock ?? 15,
+      image: v.image ?? "",
     });
   });
   return Array.from(map.values());
@@ -66,6 +68,8 @@ export function ProductForm({
     initial?.images ?? []
   );
   const [newImageUrl, setNewImageUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [variantGroups, setVariantGroups] = useState<VariantGroupState[]>(() =>
     buildInitialGroups(
       initial?.variants,
@@ -97,6 +101,7 @@ export function ProductForm({
             name: optName,
             priceDelta,
             stock: Math.max(0, Number(opt.stock || 0)),
+            image: opt.image.trim() || null,
           });
         }
       }
@@ -111,6 +116,30 @@ export function ProductForm({
     if (!newImageUrl.trim()) return;
     setImages([...images, { url: newImageUrl.trim(), alt: "" }]);
     setNewImageUrl("");
+  };
+
+  // Seçilen dosyalar sunucuda webp'ye çevrilip kaydedilir, dönen adresler listeye eklenir.
+  const uploadImages = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    const files = Array.from(input.files ?? []);
+    if (files.length === 0) return;
+    const nameField = input.form?.elements.namedItem("name") as HTMLInputElement | null;
+    const body = new FormData();
+    body.set("folder", nameField?.value || "yuklenen");
+    files.forEach((f) => body.append("file", f));
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const res = await fetch("/api/admin/upload", { method: "POST", body });
+      const json = (await res.json().catch(() => ({}))) as { files?: { url: string }[]; error?: string };
+      if (!res.ok || !json.files) throw new Error(json.error || "Yükleme başarısız");
+      setImages((prev) => [...prev, ...json.files!.map((f) => ({ url: f.url, alt: "" }))]);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Yükleme başarısız");
+    } finally {
+      setUploading(false);
+      input.value = "";
+    }
   };
 
   const removeImage = (i: number) => {
@@ -129,12 +158,14 @@ export function ProductForm({
             name: presetTitle === "Boy / Ölçü" ? "150 cm" : "",
             optionPrice: String(basePriceVal || 0),
             stock: initial?.stock ?? 15,
+            image: "",
           },
           {
             id: `opt-${Date.now()}-2`,
             name: presetTitle === "Boy / Ölçü" ? "180 cm" : "",
             optionPrice: String(basePriceVal || 0),
             stock: initial?.stock ?? 15,
+            image: "",
           },
         ],
       },
@@ -164,6 +195,7 @@ export function ProductForm({
                   name: "",
                   optionPrice: String(basePriceVal || 0),
                   stock: initial?.stock ?? 15,
+                  image: "",
                 },
               ],
             }
@@ -394,6 +426,20 @@ export function ProductForm({
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
+                      <div className="col-span-12 flex items-center gap-2">
+                        {opt.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={opt.image} alt="" className="h-9 w-9 shrink-0 rounded-lg border border-primary/15 object-cover" />
+                        ) : (
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-dashed border-primary/20 text-[10px] text-muted">yok</span>
+                        )}
+                        <Input
+                          value={opt.image}
+                          onChange={(e) => updateOptionInGroup(grp.id, opt.id, { image: e.target.value })}
+                          placeholder="Seçenek görseli (/products/.../saksi-1.webp) — boşsa ürün görseli"
+                          className="bg-white h-9 text-xs"
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -462,7 +508,18 @@ export function ProductForm({
           <Button type="button" variant="outline" onClick={addImage}>
             <Plus className="h-4 w-4" /> Ekle
           </Button>
+          <label
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/20 px-3 text-sm font-medium hover:border-accent ${uploading ? "pointer-events-none opacity-60" : ""}`}
+          >
+            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            {uploading ? "Yükleniyor…" : "Bilgisayardan Yükle"}
+            <input type="file" accept="image/*,.heic,.heif" multiple className="sr-only" onChange={uploadImages} disabled={uploading} />
+          </label>
         </div>
+        <p className="-mt-2 mb-4 text-xs text-muted-foreground">
+          Yüklenen görseller (iPhone HEIC dahil) otomatik olarak webp&apos;ye çevrilir, uzun kenar en fazla 1920px. /products altındaki jpg adresleri kaydederken webp&apos;ye dönüştürülür.
+        </p>
+        {uploadError && <p className="mb-4 text-sm text-red-600">{uploadError}</p>}
         {images.length > 0 && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {images.map((img, i) => (

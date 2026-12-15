@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1200" viewBox="0 0 720 1200">
+  <rect width="720" height="1200" fill="#f1f0ed"/>
+  <g fill="none" stroke="#c9c4ba" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M360 760V470"/>
+    <path d="M360 560c-60-10-110-60-120-130 70 0 120 50 120 130z"/>
+    <path d="M360 520c60-10 110-60 120-130-70 0-120 50-120 130z"/>
+    <path d="M285 760h150l-20 120H305z"/>
+  </g>
+  <text x="360" y="960" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" fill="#9a958b">Görsel yakında</text>
+</svg>

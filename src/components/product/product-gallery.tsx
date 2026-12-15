@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, ZoomIn, X } from "lucide-react";
@@ -11,13 +11,32 @@ interface ProductGalleryProps {
   images: ProductImage[];
   productName?: string;
   model3dUrl?: string | null;
+  overrideUrl?: string | null;
+  onManualSelect?: () => void;
 }
 
 export function ProductGallery({
-  images,
+  images: baseImages,
+  productName,
+  overrideUrl,
+  onManualSelect,
 }: ProductGalleryProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  // Kullanıcının küçük görsel/ok ile seçtiği görsel (null = seçili varyantın görseli ya da ilk görsel).
+  // Varyant seçimi değişince sıfırlanır; küçük görsel seçmek varyant seçimini bozmaz.
+  const [manualIndex, setManualIndex] = useState<number | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const srcOf = (u: string) => (failed[u] ? "/placeholder.svg" : u);
+  const markFailed = (u: string) => setFailed((f) => (f[u] ? f : { ...f, [u]: true }));
+  useEffect(() => setManualIndex(null), [overrideUrl]);
+  void onManualSelect;
+  const overridden = Boolean(overrideUrl) && !baseImages.some((i) => i.url === overrideUrl);
+  const images = overridden
+    ? [{ ...baseImages[0], id: "__variant", url: overrideUrl as string, alt: productName ?? baseImages[0]?.alt ?? "" }, ...baseImages]
+    : baseImages;
+  const autoIndex = overrideUrl ? Math.max(0, images.findIndex((i) => i.url === overrideUrl)) : 0;
+  const shownIndex = manualIndex !== null && manualIndex < images.length ? manualIndex : autoIndex;
+  const goTo = (target: number) => setManualIndex((target + images.length) % images.length);
 
   if (images.length === 0) {
     return (
@@ -28,15 +47,19 @@ export function ProductGallery({
   }
 
   return (
-    <div className="min-w-0 space-y-3 sm:space-y-4">
-      {/* Ana görsel */}
+    <div className="min-w-0 flex flex-col gap-3 sm:flex-row-reverse sm:items-start sm:justify-center sm:gap-4">
+      {/* Ana görsel: telefonda ekranın ~yarısı; tablet/masaüstünde yüksekliği ekrana göre ayarlanır
+          (duyuru şeridi + header + breadcrumb sığsın, görseli görmek için kaydırma gerekmesin).
+          Küçük görseller sm+ solda dikey durur. lg altında alttaki sabit menü ve "Sepete Ekle" çubuğu için pay bırakılır.
+          Arka plan ürün fotoğraflarının zemin rengiyle aynı: object-contain boşlukları bant gibi görünmez. */}
       <div
-        className="relative mx-auto w-full aspect-[4/5] max-h-[52vh] sm:max-h-none sm:aspect-[3/5] overflow-hidden rounded-2xl sm:rounded-3xl bg-[#f4f3ef] border border-primary/8 cursor-zoom-in group"
+        className="relative mx-auto w-full aspect-[4/5] max-h-[52vh] sm:mx-0 sm:w-auto sm:min-w-0 sm:max-w-[calc(100%-5rem)] sm:aspect-[3/5] sm:max-h-none sm:h-[max(20rem,calc(100svh-21.5rem))] lg:h-[max(20rem,calc(100svh-13.5rem))] xl:h-[max(20rem,calc(100svh-16.5rem))] overflow-hidden rounded-2xl sm:rounded-3xl bg-[#f1f0ec] border border-primary/8 cursor-zoom-in group"
         onClick={() => setZoomOpen(true)}
       >
-        <AnimatePresence mode="wait">
+        {/* initial={false}: ana görsel sunucudan görünür gelir (LCP), geçiş animasyonu yalnızca değişimde */}
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={activeIndex}
+            key={shownIndex}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -44,11 +67,12 @@ export function ProductGallery({
             className="h-full w-full"
           >
             <Image
-              src={images[activeIndex].url}
-              alt={images[activeIndex].alt}
+              src={srcOf(images[shownIndex].url)}
+              onError={() => markFailed(images[shownIndex].url)}
+              alt={images[shownIndex].alt}
               fill
               sizes="(max-width: 768px) 100vw, 50vw"
-              className="object-contain sm:object-cover"
+              className="object-contain"
               priority
             />
           </motion.div>
@@ -66,7 +90,7 @@ export function ProductGallery({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                setActiveIndex((i) => (i - 1 + images.length) % images.length);
+                goTo(shownIndex - 1);
               }}
               aria-label="Önceki görsel"
               className="absolute left-2.5 top-1/2 -translate-y-1/2 flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white/90 text-ink shadow-md backdrop-blur sm:opacity-0 transition-opacity sm:group-hover:opacity-100"
@@ -77,7 +101,7 @@ export function ProductGallery({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                setActiveIndex((i) => (i + 1) % images.length);
+                goTo(shownIndex + 1);
               }}
               aria-label="Sonraki görsel"
               className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white/90 text-ink shadow-md backdrop-blur sm:opacity-0 transition-opacity sm:group-hover:opacity-100"
@@ -90,20 +114,20 @@ export function ProductGallery({
 
       {/* Thumbnail galeri */}
       {images.length > 1 && (
-        <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar">
+        <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar sm:flex-col sm:overflow-x-visible sm:overflow-y-auto sm:pb-0 sm:pr-1 sm:max-h-[max(20rem,calc(100svh-21.5rem))] lg:max-h-[max(20rem,calc(100svh-13.5rem))] xl:max-h-[max(20rem,calc(100svh-16.5rem))]">
           {images.map((img, i) => (
             <button
               key={img.id}
               type="button"
-              onClick={() => setActiveIndex(i)}
+              onClick={() => goTo(i)}
               className={cn(
                 "relative h-16 w-14 sm:h-20 sm:w-16 shrink-0 overflow-hidden rounded-xl border-2 transition-all",
-                activeIndex === i
+                shownIndex === i
                   ? "border-accent ring-2 ring-accent/20"
                   : "border-transparent opacity-65 hover:opacity-100"
               )}
             >
-              <Image src={img.url} alt={img.alt} fill sizes="80px" className="object-cover" />
+              <Image src={srcOf(img.url)} alt={img.alt} fill sizes="80px" className="object-cover" onError={() => markFailed(img.url)} />
             </button>
           ))}
         </div>
@@ -135,8 +159,9 @@ export function ProductGallery({
               onClick={(e) => e.stopPropagation()}
             >
               <Image
-                src={images[activeIndex].url}
-                alt={images[activeIndex].alt}
+                src={srcOf(images[shownIndex].url)}
+              onError={() => markFailed(images[shownIndex].url)}
+                alt={images[shownIndex].alt}
                 fill
                 sizes="95vw"
                 className="object-contain"

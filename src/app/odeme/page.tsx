@@ -25,6 +25,8 @@ import { toast } from "sonner";
 import { createOrderAction, type CheckoutFormInput } from "./actions";
 import { validateCouponAction } from "./coupon";
 import { TrustSeals } from "@/components/marketing/trust-seals";
+import { DEFAULT_SELLER } from "@/lib/seller";
+import { buildPreInfoText } from "@/lib/pre-info";
 
 const TURKISH_CITIES = [
   "İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Adana", "Konya", "Gaziantep",
@@ -73,6 +75,7 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [urlError, setUrlError] = useState<string | null>(null);
   const [couponInput, setCouponInput] = useState(couponCode ?? "");
+  const [couponOpen, setCouponOpen] = useState(false);
   const [couponLoading, setCouponLoading] = useState(false);
   const [shippingMethod, setShippingMethod] = useState("standart");
   const [paymentMethod, setPaymentMethod] = useState("card");
@@ -139,7 +142,7 @@ export default function CheckoutPage() {
     if (items.length > 0 && !trackedRef.current) {
       trackedRef.current = true;
       trackBeginCheckout(
-        items.map((i) => ({ id: i.id, name: i.name, price: i.price, quantity: i.quantity })),
+        items.map((i) => ({ id: i.id, sku: i.sku, name: i.name, price: i.price, quantity: i.quantity })),
         total
       );
     }
@@ -288,6 +291,7 @@ export default function CheckoutPage() {
       expireYear: card.expireYear,
       cvc: card.cvc,
       installment: card.installment,
+      contractAccepted,
     };
 
     try {
@@ -365,15 +369,15 @@ export default function CheckoutPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Ad Soyad *</label>
-                  <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder="Adınız Soyadınız" />
+                  <Input autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder="Adınız Soyadınız" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Telefon *</label>
-                  <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required placeholder="05XX XXX XX XX" />
+                  <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required placeholder="05XX XXX XX XX" type="tel" inputMode="tel" autoComplete="tel" />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-sm font-medium mb-1.5">E-posta Adresi (Sipariş ve E-Fatura İçin) *</label>
-                  <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required placeholder="ornek@eposta.com" />
+                  <Input type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required placeholder="ornek@eposta.com" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1.5">İl *</label>
@@ -381,24 +385,25 @@ export default function CheckoutPage() {
                     value={form.city}
                     onChange={(e) => setForm({ ...form, city: e.target.value })}
                     required
+                    autoComplete="address-level1"
                     className="h-11 w-full rounded-2xl border border-primary/15 bg-white px-4 text-sm focus:border-accent focus:outline-none"
                   >
-                    {TURKISH_CITIES.map((c) => (
+                    {[...TURKISH_CITIES].sort((a, b) => a.localeCompare(b, "tr")).map((c) => (
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1.5">İlçe *</label>
-                  <Input value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} required placeholder="Örn: Kadıköy / Çankaya" />
+                  <Input autoComplete="address-level2" value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} required placeholder="Örn: Kadıköy / Çankaya" />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-sm font-medium mb-1.5">Açık Adres *</label>
-                  <Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} required placeholder="Mahalle, cadde/sokak, bina ve daire/kapı no" />
+                  <Input autoComplete="street-address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} required placeholder="Mahalle, cadde/sokak, bina ve daire/kapı no" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Posta Kodu</label>
-                  <Input value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} placeholder="34000" />
+                  <Input autoComplete="postal-code" inputMode="numeric" value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} placeholder="34000" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Teslimat Notu</label>
@@ -672,7 +677,42 @@ export default function CheckoutPage() {
                 </div>
               )}
 
-              {/* P1-16: Ön Bilgilendirme ve Mesafeli Satış Sözleşmesi Onay Kutusu */}
+              {/* Siparişe özel Ön Bilgilendirme Formu (Mesafeli Sözleşmeler Yönetmeliği m.5) */}
+              <div className="rounded-2xl border border-primary/15 bg-white p-4">
+                <p className="mb-2 text-sm font-semibold text-ink">Ön Bilgilendirme Formu</p>
+                <pre
+                  className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl bg-cream-dark/30 p-3 font-sans text-[11px] leading-relaxed text-ink/80"
+                  tabIndex={0}
+                  aria-label="Ön Bilgilendirme Formu metni"
+                >
+                  {buildPreInfoText({
+                    seller: DEFAULT_SELLER,
+                    buyer: {
+                      name: form.name,
+                      email: form.email,
+                      phone: form.phone,
+                      address: [form.address, [form.district, form.city].filter(Boolean).join(" / ")]
+                        .filter(Boolean)
+                        .join(" "),
+                    },
+                    items: items.map((i) => ({
+                      name: i.name,
+                      variant: i.variant,
+                      price: Number(i.price || 0),
+                      quantity: Number(i.quantity || 0),
+                    })),
+                    subtotal: total,
+                    discount: couponDiscount,
+                    total: grandTotal,
+                    installment: paymentMethod === "card" ? card.installment : undefined,
+                  })}
+                </pre>
+                <p className="mt-2 text-[11px] text-muted">
+                  Siparişi onayladığınızda bu formun bir nüshası siparişinizle birlikte saklanır ve e-posta
+                  adresinize gönderilir.
+                </p>
+              </div>
+
               <label className="flex items-start gap-2.5 rounded-2xl border border-primary/15 bg-cream-dark/40 p-4 text-xs text-ink/85 cursor-pointer">
                 <input
                   type="checkbox"
@@ -682,21 +722,24 @@ export default function CheckoutPage() {
                   className="mt-0.5 h-4 w-4 rounded border-primary/30 text-accent focus:ring-accent"
                 />
                 <span>
-                  Sipariş özeti bilgilerini,{" "}
+                  Yukarıdaki Ön Bilgilendirme Formu&apos;nu okudum;{" "}
                   <Link href="/sayfalar/mesafeli-satis-sozlesmesi" target="_blank" className="font-semibold text-accent hover:underline">
-                    Ön Bilgilendirme Koşulları ve Mesafeli Satış Sözleşmesi
+                    Mesafeli Satış Sözleşmesi
                   </Link>
-                  &apos;ni,{" "}
+                  &apos;ni ve{" "}
                   <Link href="/sayfalar/iade-kosullari" target="_blank" className="font-semibold text-accent hover:underline">
                     İade Koşulları
                   </Link>
-                  &apos;nı ve{" "}
-                  <Link href="/sayfalar/kvkk-aydinlatma" target="_blank" className="font-semibold text-accent hover:underline">
-                    KVKK Aydınlatma Metni
-                  </Link>
-                  &apos;ni okudum, kabul ediyorum. *
+                  &apos;nı kabul ediyorum. *
                 </span>
               </label>
+              <p className="px-1 text-[11px] text-muted">
+                Kişisel verileriniz siparişinizin ifası için{" "}
+                <Link href="/sayfalar/kvkk-aydinlatma" target="_blank" className="text-accent hover:underline">
+                  KVKK Aydınlatma Metni
+                </Link>{" "}
+                kapsamında işlenir.
+              </p>
 
               <div className="flex gap-3 pt-2">
                 <Button type="button" variant="outline" size="lg" onClick={() => setStep(2)}>Geri</Button>
@@ -753,9 +796,18 @@ export default function CheckoutPage() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
+            ) : !couponOpen ? (
+              <button
+                type="button"
+                onClick={() => setCouponOpen(true)}
+                className="text-xs font-medium text-muted underline-offset-2 hover:text-accent hover:underline"
+              >
+                Kuponum var
+              </button>
             ) : (
               <div className="flex gap-2">
                 <Input
+                  autoFocus
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value)}
                   placeholder="Kupon kodu"

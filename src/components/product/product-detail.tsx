@@ -1,16 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   ShoppingBag,
   Heart,
   Minus,
   Plus,
   Check,
-  Star,
-  Calendar,
-  MapPin,
-  ThumbsUp,
   MessageCircle,
   Building2,
 } from "lucide-react";
@@ -20,12 +16,46 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useCart } from "@/stores/cart";
 import { trackViewItem, trackAddToCart, trackWhatsAppClick } from "@/lib/analytics";
 import { formatPrice, cn } from "@/lib/utils";
-import { ReviewForm } from "@/components/product/review-form";
+import { ProductReviews, Stars } from "@/components/product/product-reviews";
 import { TrustSeals } from "@/components/marketing/trust-seals";
 import type { ProductWithRelations } from "@/lib/types";
 
-export function ProductDetail({ product }: { product: ProductWithRelations }) {
+export function ProductDetail({
+  product,
+  onVariantImageChange,
+}: {
+  product: ProductWithRelations;
+  onVariantImageChange?: (url: string | null) => void;
+}) {
   const [quantity, setQuantity] = useState(1);
+  const [tab, setTab] = useState("description");
+  const openReviews = () => {
+    setTab("reviews");
+    requestAnimationFrame(() => document.getElementById("urun-sekmeler")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  // /urun/x#yorumlar bağlantısı yorumlar sekmesini açar
+  useEffect(() => {
+    if (window.location.hash === "#yorumlar") openReviews();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const buyRowRef = useRef<HTMLDivElement>(null);
+  const [showSticky, setShowSticky] = useState(false);
+
+  useEffect(() => {
+    const el = buyRowRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setShowSticky(!e.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (showSticky) document.body.dataset.stickyCart = "1";
+    else delete document.body.dataset.stickyCart;
+    return () => {
+      delete document.body.dataset.stickyCart;
+    };
+  }, [showSticky]);
 
   // Varyant tiplerini grupla
   const variantGroups = product.variants.reduce<Record<string, typeof product.variants>>((acc, v) => {
@@ -51,6 +81,11 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
     .filter((v): v is NonNullable<typeof v> => Boolean(v));
 
   const primarySelectedVariant = selectedVariantObjs[0];
+  const selectedImage = [...selectedVariantObjs].reverse().find((v) => v.image)?.image ?? null;
+
+  useEffect(() => {
+    onVariantImageChange?.(selectedImage);
+  }, [selectedImage, onVariantImageChange]);
   const variantPriceDelta = selectedVariantObjs.reduce((sum, v) => sum + (v.priceDelta ?? 0), 0);
   const finalPrice = Math.max(0, price + variantPriceDelta);
   const variantStock =
@@ -76,11 +111,12 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
       {
         id: product.id,
         variantId: primarySelectedVariant?.id,
+        sku: product.sku,
         slug: product.slug,
         name: product.name,
         price: finalPrice,
         basePrice: product.basePrice,
-        image: product.images[0]?.url ?? "",
+        image: selectedImage ?? product.images[0]?.url ?? "",
         variant: variantDesc || undefined,
         maxStock: variantStock,
       },
@@ -88,6 +124,7 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
     );
     trackAddToCart({
       id: product.id,
+      sku: product.sku,
       name: product.name,
       price: finalPrice,
       quantity,
@@ -105,30 +142,26 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-6">
-      {/* Marka & isim */}
-      {product.brand && <p className="text-xs sm:text-sm font-medium text-accent">{product.brand.name}</p>}
+      {/* İsim (marka etiketi kaldırıldı: tüm ürünler "Çiçek Yapay", gereksiz satır ve boşluk yapıyordu) */}
       <h1 className="font-serif text-xl font-semibold leading-snug sm:text-3xl lg:text-4xl text-balance">
         {product.name}
       </h1>
 
-      {/* Puan (Yalnızca gerçek onaylı yorum varsa gösterilir — P0-5) */}
-      {product.rating > 0 && product.reviewCount > 0 && (
-        <div className="flex items-center gap-2 text-sm">
-          <div className="flex">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <Star
-                key={s}
-                className={`h-4 w-4 ${
-                  s <= Math.round(product.rating)
-                    ? "fill-accent text-accent"
-                    : "fill-primary/10 text-primary/10"
-                }`}
-              />
-            ))}
-          </div>
-          <span className="text-muted">{product.rating.toFixed(1)} ({product.reviewCount} yorum)</span>
-        </div>
-      )}
+      {/* Puan: yalnızca onaylı gerçek yorumlardan; tıklayınca yorumlar sekmesi açılır */}
+      <button type="button" onClick={openReviews} className="group flex items-center gap-2 text-sm">
+        {product.rating > 0 && product.reviewCount > 0 ? (
+          <>
+            <Stars value={product.rating} />
+            <span className="text-muted group-hover:text-ink group-hover:underline">
+              {product.rating.toFixed(1)} ({product.reviewCount} yorum)
+            </span>
+          </>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-muted group-hover:text-accent group-hover:underline">
+            <Stars value={0} className="h-3.5 w-3.5" /> İlk yorumu siz yazın
+          </span>
+        )}
+      </button>
 
       {/* Fiyat */}
       <div className="flex items-center gap-2.5 sm:gap-3">
@@ -157,17 +190,69 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
       {/* Varyantlar — P2-3: Özel varyasyon başlığı ve fiyat farkı gösterimi */}
       {Object.entries(variantGroups).map(([type, variants]) => {
         const displayType = type === "color" ? "Renk" : type === "size" ? "Boy / Ölçü" : type;
+        const hasImages = variants.some((x) => x.image);
         return (
           <div key={type} className="space-y-2">
             <h3 className="text-sm font-medium">
               {displayType}:{" "}
               <span className="text-muted font-semibold">{selectedVariants[type] ?? "Seçiniz"}</span>
             </h3>
-            <div className="flex flex-wrap gap-2">
+            <div
+              className={
+                hasImages
+                  ? "-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0"
+                  : "flex flex-wrap gap-2"
+              }
+            >
               {variants.map((v) => {
                 const isSelected = selectedVariants[type] === v.name;
                 const optPrice = Math.max(0, price + (v.priceDelta ?? 0));
                 const showPriceBadge = variants.some((x) => (x.priceDelta ?? 0) !== 0);
+                if (hasImages) {
+                  const full = v.image ?? product.images[0]?.url;
+                  const thumb = v.image ? v.image.replace(/(\/saksi-\d)\.(jpg|webp)/, "$1-k.$2") : full;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => setSelectedVariants((s) => ({ ...s, [type]: v.name }))}
+                      aria-pressed={isSelected}
+                      className={cn(
+                        "group flex w-[92px] shrink-0 flex-col overflow-hidden rounded-xl border-2 bg-white text-left transition-all sm:w-auto sm:min-w-0",
+                        isSelected ? "border-accent shadow-sm ring-2 ring-accent/20" : "border-primary/15 hover:border-accent"
+                      )}
+                    >
+                      <span className="relative block aspect-square w-full bg-[#f4f3ef]">
+                        {thumb && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={thumb}
+                            alt={v.name}
+                            loading="lazy"
+                            onError={(e) => {
+                              if (full && e.currentTarget.src !== new URL(full, location.href).href) e.currentTarget.src = full;
+                            }}
+                            className={cn(
+                              "absolute inset-0 h-full w-full object-cover",
+                              thumb === full && "object-[50%_88%]"
+                            )}
+                          />
+                        )}
+                        {isSelected && (
+                          <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-white">
+                            <Check className="h-3 w-3" />
+                          </span>
+                        )}
+                      </span>
+                      <span className="px-1.5 py-1.5">
+                        <span className="block truncate text-[11px] font-semibold leading-tight text-ink sm:text-xs">{v.name}</span>
+                        {showPriceBadge && (
+                          <span className="font-price text-[11px] font-bold text-accent">{formatPrice(optPrice)}</span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                }
                 return (
                   <button
                     key={v.id}
@@ -200,7 +285,7 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
       })}
 
       {/* Miktar + Sepete ekle */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div ref={buyRowRef} className="flex items-center gap-2 sm:gap-3">
         <div className="flex items-center gap-1 sm:gap-2 rounded-full border border-primary/20 p-1">
           <button
             type="button"
@@ -235,6 +320,21 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
         </Button>
       </div>
 
+      {/* Mobil sabit Sepete Ekle çubuğu */}
+      {showSticky && (
+        <div className="fixed inset-x-0 bottom-16 z-40 border-t border-primary/10 bg-white/95 px-3 py-2 shadow-[0_-6px_20px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden">
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11px] text-muted">{selectedVariants[Object.keys(variantGroups)[0]] ?? product.name}</p>
+              <p className="font-price text-lg font-extrabold leading-tight text-ink">{formatPrice(finalPrice)}</p>
+            </div>
+            <Button size="lg" className="shrink-0 px-5 text-sm" onClick={handleAddToCart} disabled={variantStock === 0}>
+              <ShoppingBag className="h-4 w-4" /> Sepete Ekle
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* P3-2 & P3-3: Ürün Bazlı Hazır Mesajlı WhatsApp + Kurumsal / Toplu Alım Teklif Yolu */}
       <div className="grid gap-3 sm:grid-cols-2">
         <a
@@ -267,7 +367,7 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
       <TrustSeals />
 
       {/* Sekmeler */}
-      <Tabs defaultValue="description" className="mt-8">
+      <Tabs id="urun-sekmeler" value={tab} onValueChange={setTab} className="mt-8 scroll-mt-28">
         <TabsList className="w-full justify-start overflow-x-auto">
           <TabsTrigger value="description">Açıklama</TabsTrigger>
           <TabsTrigger value="specs">Özellikler</TabsTrigger>
@@ -276,7 +376,13 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
         </TabsList>
 
         <TabsContent value="description" className="prose prose-sm max-w-none">
-          <p className="text-ink/80 leading-relaxed whitespace-pre-line">{product.description}</p>
+          <p className="text-ink/80 leading-relaxed whitespace-pre-line">
+            {product.description
+              .split("\n")
+              .filter((l) => !/ürün kodu\s*\/\s*grup/i.test(l))
+              .join("\n")
+              .trim()}
+          </p>
         </TabsContent>
 
         <TabsContent value="specs">
@@ -302,78 +408,12 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
             <p>• Siparişleriniz özenli korumalı ambalajla 1-3 iş günü içinde kargoya teslim edilir.</p>
             <p>• Teslimat süresi İstanbul içi 1-3 iş günü, diğer iller için 2-5 iş günüdür.</p>
             <p>• iyzico 3D Secure güvencesiyle kredi kartına 12 taksite kadar ödeme imkanı sunulmaktadır.</p>
-            <p>• Teslimattan itibaren 14 gün içinde kullanılmamış ve orijinal ambalajındaki ürünlerde cayma/iade hakkınız bulunmaktadır.</p>
+            <p>• Teslimattan itibaren 14 gün içinde gerekçe göstermeden cayma/iade hakkınız bulunmaktadır; ürünü incelemeniz bu hakkı ortadan kaldırmaz.</p>
           </div>
         </TabsContent>
 
         <TabsContent value="reviews">
-          <div className="space-y-6">
-            {/* Yorum listesi — P0-4: Uydurma yorumlar kaldırıldı */}
-            <div className="space-y-4">
-              {product.reviews.length === 0 ? (
-                <div className="rounded-2xl border border-primary/10 bg-cream-dark/50 p-8 text-center">
-                  <p className="text-sm font-medium text-ink">
-                    Henüz bu ürün için değerlendirme yazılmamış.
-                  </p>
-                  <p className="mt-1 text-xs text-muted">
-                    Ürünü satın alıp deneyimlediyseniz aşağıdaki formdan yorumunuzu paylaşabilirsiniz; yorumlar editör onayından sonra yayınlanır.
-                  </p>
-                </div>
-              ) : (
-                product.reviews.map((review) => (
-                  <div key={review.id} className="rounded-2xl border border-primary/10 bg-white p-5">
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary font-serif text-sm font-bold text-white">
-                          {(review.authorName ?? "M").charAt(0)}
-                        </div>
-                        <div>
-                          <span className="text-sm font-medium">{review.authorName ?? "Müşteri"}</span>
-                          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-muted">
-                            {review.authorLocation && (
-                              <span className="flex items-center gap-0.5">
-                                <MapPin className="h-3 w-3" /> {review.authorLocation}
-                              </span>
-                            )}
-                            <span className="flex items-center gap-0.5">
-                              <Calendar className="h-3 w-3" />
-                              {new Date(review.createdAt).toLocaleDateString("tr-TR", {
-                                day: "numeric",
-                                month: "long",
-                                year: "numeric",
-                              })}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Star
-                            key={s}
-                            className={`h-4 w-4 ${
-                              s <= review.rating
-                                ? "fill-accent text-accent"
-                                : "fill-primary/10 text-primary/10"
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    {review.title && <h4 className="font-medium text-sm mb-1.5">{review.title}</h4>}
-                    <p className="text-sm text-muted leading-relaxed">{review.body}</p>
-                    {review.helpfulCount > 0 && (
-                      <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted">
-                        <ThumbsUp className="h-3 w-3" /> {review.helpfulCount} kişi faydalı buldu
-                      </div>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-
-            {/* Yorum yazma formu */}
-            <ReviewForm productId={product.id} />
-          </div>
+          <ProductReviews productId={product.id} reviews={product.reviews} />
         </TabsContent>
       </Tabs>
     </div>

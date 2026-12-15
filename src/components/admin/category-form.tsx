@@ -42,6 +42,10 @@ export function CategoryForm({ categories }: { categories: Category[] }) {
           ))}
         </select>
       </div>
+      <label className="flex items-center gap-2.5 rounded-xl border border-primary/10 bg-white px-3.5 py-2.5 text-sm cursor-pointer">
+        <input type="checkbox" name="showInHeader" defaultChecked className="h-4 w-4 accent-[#f26a1b]" />
+        <span>Sitenin üst menüsünde (header) göster</span>
+      </label>
       {state?.error && (
         <p className="rounded-lg bg-red-500/10 px-4 py-2 text-sm text-red-600">{state.error}</p>
       )}

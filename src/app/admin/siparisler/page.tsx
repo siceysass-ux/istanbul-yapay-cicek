@@ -47,6 +47,7 @@ export default async function AdminOrdersPage({
             OR: [
               { orderNumber: { contains: q } },
               { email: { contains: q } },
+              { customerName: { contains: q } },
               { phone: { contains: q } },
             ],
           }
@@ -158,7 +159,7 @@ export default async function AdminOrdersPage({
                       </Link>
                     </td>
                     <td className="p-4">
-                      <div className="font-medium">{o.email ?? "Misafir"}</div>
+                      <div className="font-medium">{o.customerName ?? o.email ?? "Misafir"}</div>
                       <div className="text-xs text-muted">{o.phone}</div>
                       <div className="text-[11px] text-muted">{o.city}</div>
                     </td>

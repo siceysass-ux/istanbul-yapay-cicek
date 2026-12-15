@@ -10,30 +10,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-const showcaseCards = [
-  {
-    title: "Meyveli Yapay Zeytin Ağacı",
-    badge: "185 cm · Doğal Gövde",
-    price: "4.490 ₺",
-    image: "/products/dogal-ahsap-govdeli-meyveli-yapay-zeytin-agaci-185-cm/1.jpg",
-    href: "/urun/dogal-ahsap-govdeli-meyveli-yapay-zeytin-agaci-185-cm",
-  },
-  {
-    title: "Kıvrımlı Çam Bonsai Ağacı",
-    badge: "155 cm · Taş Saksılı",
-    price: "5.690 ₺",
-    image: "/products/gri-tas-saksida-kivrimli-govdeli-yapay-cam-bonsai-agaci-155-cm/1.jpg",
-    href: "/urun/gri-tas-saksida-kivrimli-govdeli-yapay-cam-bonsai-agaci-155-cm",
-  },
-  {
-    title: "Pudra Pembe Sarkık Sakura",
-    badge: "180 cm · Doğal Gövde",
-    price: "4.790 ₺",
-    image: "/products/dogal-govdeli-pudra-pembe-sarkik-sakura-yapay-agac-180-cm/1.jpg",
-    href: "/urun/dogal-govdeli-pudra-pembe-sarkik-sakura-yapay-agac-180-cm",
-  },
-];
+import type { HeroShowcaseCard } from "@/lib/hero-live-products";
 
 const quickCategories = [
   { label: "Yapay Ağaçlar", href: "/kategori/yapay-agac" },
@@ -86,7 +63,7 @@ function VectorSpark({ className = "h-3.5 w-3.5" }: { className?: string }) {
   );
 }
 
-export function Hero() {
+export function Hero({ showcaseCards }: { showcaseCards: HeroShowcaseCard[] }) {
   return (
     <section className="relative overflow-hidden border-b-4 border-[#f26816] bg-gradient-to-br from-[#1b2123] via-[#262e30] to-[#151a1c] py-8 sm:py-10 lg:py-12 text-white shadow-[0_14px_36px_rgba(24,30,32,0.16)]">
       {/* Arka plan turuncu ambiyans ışıkları */}

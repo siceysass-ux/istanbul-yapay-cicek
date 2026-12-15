@@ -9,7 +9,7 @@ import { trackAddToCart } from "@/lib/analytics";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { TrustSeals } from "@/components/marketing/trust-seals";
-import type { UpsellProduct } from "@/components/cart/cart-drawer";
+import { pickRecommendations, type UpsellProduct } from "@/components/cart/cart-drawer";
 
 export default function CartPage() {
   const { items, updateQuantity, removeItem, addItem } = useCart();
@@ -31,13 +31,13 @@ export default function CartPage() {
   }, []);
 
   const recommendations = useMemo(() => {
-    const inCartIds = new Set(items.map((i) => i.id));
-    return catalog.filter((p) => p.id && !inCartIds.has(p.id)).slice(0, 4);
+    return pickRecommendations(catalog, items);
   }, [catalog, items]);
 
   const handleQuickAdd = (p: UpsellProduct) => {
     addItem({
       id: p.id,
+      sku: p.sku,
       slug: p.slug,
       name: p.name,
       price: p.price,
@@ -47,6 +47,7 @@ export default function CartPage() {
     });
     trackAddToCart({
       id: p.id,
+      sku: p.sku,
       name: p.name,
       price: p.price,
       quantity: 1,

@@ -1,10 +1,13 @@
 "use server";
 
+import { requireAdmin } from "@/lib/auth";
+
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
 
 export async function createProjectAction(formData: FormData): Promise<{ error?: string }> {
+  await requireAdmin();
   const title = (formData.get("title") as string)?.trim();
   if (!title) return { error: "Proje başlığı gerekli." };
   const slug = (formData.get("slug") as string)?.trim() || slugify(title);
@@ -35,6 +38,7 @@ export async function createProjectAction(formData: FormData): Promise<{ error?:
 }
 
 export async function deleteProjectAction(id: string): Promise<{ error?: string }> {
+  await requireAdmin();
   try {
     await prisma.project.delete({ where: { id } });
     revalidatePath("/admin/projeler");
@@ -46,6 +50,7 @@ export async function deleteProjectAction(id: string): Promise<{ error?: string 
 }
 
 export async function toggleProjectAction(id: string, isActive: boolean): Promise<{ error?: string }> {
+  await requireAdmin();
   try {
     await prisma.project.update({ where: { id }, data: { isActive: !isActive } });
     revalidatePath("/admin/projeler");

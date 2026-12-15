@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/legal/legal-layout";
+import { getSellerInfo } from "@/lib/seller-server";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cicekyapay.com";
 
@@ -16,13 +17,14 @@ export const metadata: Metadata = {
   },
 };
 
-export default function GizlilikPage() {
+export default async function GizlilikPage() {
+  const seller = await getSellerInfo();
   return (
     <LegalLayout title="Gizlilik ve Güvenlik Politikası" updatedAt="Ekim 2026">
       <h2>1. Genel İlkeler ve İşletme Bilgileri</h2>
       <p>
-        <strong>Çiçek Yapay Botanik ve Dekorasyon</strong> (<em>Nuripaşa Mah. Merve Cad. No:73/A,
-        34025 Zeytinburnu / İstanbul</em>) olarak, <strong>cicekyapay.com</strong> ziyaretçilerimizin ve
+        <strong>{seller.displayName}</strong> (Vergi Dairesi: {seller.taxOffice}, VKN: {seller.vkn};{" "}
+        <em>{seller.address}</em>) olarak, <strong>cicekyapay.com</strong> ziyaretçilerimizin ve
         müşterilerimizin bilgi güvenliğini ve gizliliğini en üst düzeyde korumayı taahhüt ederiz.
       </p>
 

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/legal/legal-layout";
+import { SellerDetails } from "@/components/legal/seller-details";
+import { getSellerInfo } from "@/lib/seller-server";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cicekyapay.com";
 
@@ -16,7 +18,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function MesafeliSatisPage() {
+export default async function MesafeliSatisPage() {
+  const seller = await getSellerInfo();
   return (
     <LegalLayout title="Mesafeli Satış Sözleşmesi" updatedAt="Ekim 2026">
       <h2>1. Taraflar</h2>
@@ -25,12 +28,7 @@ export default function MesafeliSatisPage() {
         Satıcı ile <strong>cicekyapay.com</strong> web sitesi üzerinden sipariş veren Alıcı
         arasında elektronik ortamda akdedilmiştir.
       </p>
-      <ul>
-        <li><strong>Satıcı Ticari Unvanı / İşletme Adı:</strong> Çiçek Yapay Botanik ve Dekorasyon</li>
-        <li><strong>Merkez ve İade Adresi:</strong> Nuripaşa Mah. Merve Cad. No:73/A, 34025 Zeytinburnu / İstanbul</li>
-        <li><strong>Telefon / WhatsApp:</strong> 0(507) 884 66 03</li>
-        <li><strong>E-posta:</strong> info@cicekyapay.com</li>
-      </ul>
+      <SellerDetails seller={seller} />
 
       <h2>2. Konu</h2>
       <p>
@@ -65,16 +63,20 @@ export default function MesafeliSatisPage() {
       <h2>5. Cayma Hakkı (14 Gün İade Hakkı)</h2>
       <p>
         Alıcı, ürünü teslim aldığı tarihten itibaren <strong>14 gün içinde</strong> herhangi bir gerekçe
-        göstermeksizin cayma hakkını kullanabilir. Cayma hakkının kullanılması için ürünün kullanılmamış,
-        deforme olmamış, orijinal ambalajında ve faturasıyla birlikte Satıcı&apos;nın merkez iade adresine
-        (<em>Nuripaşa Mah. Merve Cad. No:73/A, Zeytinburnu / İstanbul</em>) gönderilmesi gerekmektedir.
+        göstermeksizin cayma hakkını kullanabilir. Cayma bildiriminin ardından ürün, Satıcı&apos;nın bildirdiği
+        anlaşmalı kargo firması ve iade kodu ile Satıcı&apos;nın iade adresine
+        (<em>{seller.address}</em>) gönderilir; bu durumda iade kargo
+        bedeli Satıcı tarafından karşılanır. Satıcı, cayma bildiriminin kendisine ulaşmasından itibaren 14 gün
+        içinde ödenen tutarın tamamını Alıcı&apos;ya iade eder.
         Alıcı&apos;nın özel ölçü veya kişiselleştirme talebiyle özel üretilen ürünlerde cayma hakkı kullanılamaz.
       </p>
 
       <h2>6. Garanti ve Sorumluluk</h2>
       <p>
-        Ürünlerimiz 1. sınıf malzemeden üretilmiştir. Üretim ve kargo kaynaklı hasarlara karşı teslimattan
-        itibaren 3 iş günü içinde bildirim yapılması halinde ücretsiz değişim veya tam iade sağlanır.
+        Üretim ve kargo kaynaklı hasarlı veya ayıplı ürünlerde Alıcı, 6502 sayılı Kanun&apos;daki seçimlik
+        haklarını (ücretsiz değişim, onarım, bedel indirimi veya tam iade) kullanabilir; bu durumda kargo
+        masrafları Satıcı&apos;ya aittir. Sürecin hızlı ilerlemesi için hasarın fotoğrafla en kısa sürede
+        bildirilmesi rica olunur.
       </p>
 
       <h2>7. Uyuşmazlık Çözümü</h2>

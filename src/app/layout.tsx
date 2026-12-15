@@ -18,11 +18,13 @@ const inter = Inter({
 
 import { prisma } from "@/lib/prisma";
 import { StorefrontChrome } from "@/components/layout/storefront-chrome";
+import { getHeaderNavItems, type HeaderNavItem } from "@/lib/header-nav";
 import { ViewTransitions } from "@/components/shared/view-transitions";
 import { CartHydration } from "@/components/shared/cart-hydration";
 import { LocalBusinessJsonLd } from "@/components/seo/json-ld";
 import { AnalyticsScripts } from "@/components/seo/analytics-scripts";
 import { Toaster } from "sonner";
+import { sellerFromSettings } from "@/lib/seller";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cicekyapay.com";
 
@@ -56,6 +58,16 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true, "max-image-preview": "large" },
   },
   alternates: { canonical: "./" },
+  // Google Search Console sahiplik doğrulaması (HTML etiketi yöntemi)
+  // Meta Business Manager alan adı doğrulaması: etiket sunucu HTML'inde <head> içinde basılır
+  // (JavaScript ile sonradan eklenirse Meta göremez).
+  verification: {
+    google: "1fP3Nkwp37Mi2W_RUvE2dPAdkelOPBV_AsESVz1BjRE",
+    other: {
+      "facebook-domain-verification": "w19mxojc9f9baagiy8z6y8laqoyun4",
+      "business-profile-verification": "L4OAstsxh3c07qjulwYdKGVO0_xnPiufGVTEq0PV0vY",
+    },
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -79,6 +91,14 @@ export default async function RootLayout({
   }
 
   const socialProofEnabled = (settingsMap.social_proof_enabled ?? "true") !== "false";
+  const seller = sellerFromSettings(settingsMap);
+
+  let headerNavItems: HeaderNavItem[] = [];
+  try {
+    headerNavItems = await getHeaderNavItems();
+  } catch {
+    headerNavItems = [];
+  }
 
   return (
     <html lang="tr" className={`${playfair.variable} ${inter.variable} overflow-x-clip`} suppressHydrationWarning>
@@ -92,19 +112,13 @@ export default async function RootLayout({
             metaPixelId: settingsMap.meta_pixel_id,
           }}
         />
-        <LocalBusinessJsonLd
-          data={{
-            name: settingsMap.site_name || "Çiçek Yapay",
-            phone: settingsMap.phone || "0(507) 884 66 03",
-            email: settingsMap.email || "info@cicekyapay.com",
-            address:
-              settingsMap.address ||
-              "Nuripaşa Mah. Merve Cad. No:73/A, Zeytinburnu / İstanbul",
-            whatsapp: settingsMap.whatsapp || "905078846603",
-          }}
-        />
+        <LocalBusinessJsonLd seller={seller} />
         <CartHydration />
-        <StorefrontChrome socialProofEnabled={socialProofEnabled}>
+        <StorefrontChrome
+          socialProofEnabled={socialProofEnabled}
+          headerNavItems={headerNavItems}
+          seller={seller}
+        >
           {children}
         </StorefrontChrome>
         <ViewTransitions />

@@ -1,14 +1,15 @@
 "use server";
 
-import { headers } from "next/headers";
+import { headers, cookies } from "next/headers";
+import { randomInt } from "crypto";
 import { prisma } from "@/lib/prisma";
 import {
   initializeIyzico3DSPayment,
   checkIyzicoInstallments,
   isIyzicoConfigured,
 } from "@/lib/iyzico";
-import { sendOrderConfirmationEmail } from "@/lib/email";
-import { sendOrderSms } from "@/lib/sms";
+import { getSellerInfo } from "@/lib/seller-server";
+import { buildPreInfoText } from "@/lib/pre-info";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cicekyapay.com";
 
@@ -45,6 +46,8 @@ export interface CheckoutFormInput {
   expireYear?: string;
   cvc?: string;
   installment?: number;
+  /** Ön Bilgilendirme Formu ve Mesafeli Satış Sözleşmesi onayı (zorunlu) */
+  contractAccepted?: boolean;
 }
 
 export interface CheckoutResult {
@@ -76,6 +79,9 @@ export async function createOrderAction(
   if (!data.name || !data.email || !data.phone || !data.address || !data.city) {
     return { error: "Teslimat bilgileri eksik." };
   }
+  if (data.contractAccepted !== true) {
+    return { error: "Siparişi tamamlamak için Ön Bilgilendirme Formu ve Mesafeli Satış Sözleşmesi'ni onaylamalısınız." };
+  }
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(data.email)) {
     return { error: "Geçerli bir e-posta adresi girin." };
@@ -103,7 +109,18 @@ export async function createOrderAction(
 
   let serverSubtotal = 0;
 
+  if (data.paymentMethod !== "card") {
+    return { error: "Şu anda yalnızca kredi / banka kartı ile ödeme kabul edilmektedir." };
+  }
+  if (data.items.length > 50) {
+    return { error: "Sepetinizde çok fazla kalem var." };
+  }
+
   for (const item of data.items) {
+    // Adet: yalnızca 1-99 arası tam sayı (eksi veya küsuratlı adetle tutar düşürülemez)
+    if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) {
+      return { error: `${item.name} için geçersiz adet.` };
+    }
     const product = products.find((p) => p.id === item.id);
     if (!product || !product.isActive) {
       return { error: `${item.name} artık satışta değil.` };
@@ -157,6 +174,9 @@ export async function createOrderAction(
     if (coupon.maxUses > 0 && coupon.usedCount >= coupon.maxUses) {
       return { error: "Bu kupon kullanım sınırına ulaştı." };
     }
+    if (coupon.startsAt && new Date(coupon.startsAt) > new Date()) {
+      return { error: "Bu kupon henüz geçerli değil." };
+    }
     if (coupon.endsAt && new Date(coupon.endsAt) < new Date()) {
       return { error: "Bu kuponun süresi dolmuş." };
     }
@@ -177,11 +197,29 @@ export async function createOrderAction(
   const baseTotal = Math.max(1, serverSubtotal - discount);
 
   // Sipariş numarası oluştur
-  const orderNumber = `DYC${Date.now().toString().slice(-8)}${Math.floor(
-    Math.random() * 100
-  )
+  // Sipariş numarası: zaman damgası + 6 haneli kriptografik rastgele sayı (tahmin edilmesi zor)
+  const orderNumber = `DYC${Date.now().toString().slice(-8)}${randomInt(0, 1_000_000)
     .toString()
-    .padStart(2, "0")}`;
+    .padStart(6, "0")}`;
+
+  // Onay kaydı: siparişe özel ön bilgilendirme nüshası, onay zamanı ve IP
+  const hdrs = await headers();
+  const clientIp =
+    hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    hdrs.get("x-real-ip") ||
+    "85.34.78.112";
+  const contractAcceptedAt = new Date();
+  const buildPreInfo = async (total: number, installment?: number) =>
+    buildPreInfoText({
+      seller: await getSellerInfo(),
+      buyer: { name: data.name, email: data.email, phone: data.phone, address: data.address },
+      items: orderItems,
+      subtotal: serverSubtotal,
+      discount,
+      total,
+      installment,
+      date: contractAcceptedAt,
+    });
 
   // Kredi/Banka Kartı ile ödeme — iyzico 3D Secure
   if (data.paymentMethod === "card") {
@@ -216,11 +254,7 @@ export async function createOrderAction(
       }
     }
 
-    const hdrs = await headers();
-    const clientIp =
-      hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      hdrs.get("x-real-ip") ||
-      "85.34.78.112";
+    const preInfo = await buildPreInfo(paidPrice, selectedInstallment);
 
     const [name, ...surnameParts] = data.name.trim().split(/\s+/);
     const surname = surnameParts.join(" ") || name;
@@ -246,9 +280,22 @@ export async function createOrderAction(
           notes: data.notes,
           paymentMethod: "card",
           cargoProvider: data.shippingMethod,
+          customerName: data.name.trim().slice(0, 120),
+          couponCode,
+          preInfo,
+          contractAcceptedAt,
+          contractIp: clientIp,
         },
       });
       createdOrderId = pendingOrder.id;
+      // Sipariş sayfasında kişisel bilgileri yalnızca siparişi veren tarayıcı görsün
+      (await cookies()).set("dyc-order", orderNumber, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 60 * 60 * 24,
+        path: "/",
+      });
     } catch (err) {
       console.error("Sipariş ön kaydı hatası:", err);
       return { error: "Sipariş başlatılırken bir hata oluştu." };
@@ -332,71 +379,5 @@ export async function createOrderAction(
     };
   }
 
-  // Kapıda ödeme — doğrudan sipariş oluştur
-  try {
-    const order = await prisma.$transaction(async (tx) => {
-      const order = await tx.order.create({
-        data: {
-          orderNumber,
-          status: "PENDING",
-          items: JSON.stringify(orderItems),
-          subtotal: serverSubtotal,
-          shipping,
-          discount,
-          total: baseTotal,
-          currency: "TRY",
-          address: data.address,
-          city: data.city,
-          postalCode: data.postalCode,
-          phone: data.phone,
-          email: data.email,
-          notes: data.notes,
-          paymentMethod: data.paymentMethod,
-          cargoProvider: data.shippingMethod,
-        },
-      });
-
-      for (const item of orderItems) {
-        if (item.variantId) {
-          await tx.variant.update({
-            where: { id: item.variantId },
-            data: { stock: { decrement: item.quantity } },
-          });
-        }
-        await tx.product.update({
-          where: { id: item.productId },
-          data: { stock: { decrement: item.quantity } },
-        });
-      }
-
-      if (couponCode) {
-        await tx.coupon.update({
-          where: { code: couponCode },
-          data: { usedCount: { increment: 1 } },
-        });
-      }
-
-      return order;
-    });
-
-    if (order.email) {
-      sendOrderConfirmationEmail(order.email, orderNumber, baseTotal, orderItems).catch(
-        (err) => console.error("E-posta gönderilemedi:", err)
-      );
-    }
-
-    if (order.phone) {
-      sendOrderSms(order.phone, orderNumber, baseTotal).catch(
-        (err) => console.error("SMS gönderilemedi:", err)
-      );
-    }
-
-    return {
-      orderNumber,
-      redirectUrl: `/siparis/${orderNumber}`,
-    };
-  } catch (err) {
-    console.error("Sipariş oluşturma hatası:", err);
-    return { error: "Sipariş oluşturulurken bir hata oluştu. Lütfen tekrar deneyin." };
-  }
+  return { error: "Geçersiz ödeme yöntemi." };
 }

@@ -12,6 +12,8 @@ export type ProductListItem = Pick<
   ProductWithRelations,
   "id" | "slug" | "name" | "shortDesc" | "basePrice" | "discountPrice" | "stock" | "rating" | "reviewCount" | "isNew" | "isFeatured" | "arEnabled" | "categoryId"
 > & {
+  sku?: string;
+  createdAt?: Date | string;
   brand: Pick<Brand, "name"> | null;
   images: Pick<ProductImage, "id" | "url" | "alt">[];
 };

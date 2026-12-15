@@ -38,7 +38,7 @@ export function ProductShowcase({ products, categories }: ProductShowcaseProps) 
   };
 
   return (
-    <section id="urunler" className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+    <section id="urunler" className="cv-auto [--cv-h:2700px] mx-auto max-w-7xl px-4 py-8 lg:px-8">
       {/* Başlık */}
       <div className="mb-6 text-center">
         <motion.h2
@@ -94,8 +94,8 @@ export function ProductShowcase({ products, categories }: ProductShowcaseProps) 
         })}
       </div>
 
-      {/* Ürün grid */}
-      <AnimatePresence mode="wait">
+      {/* Ürün grid — initial={false}: ilk liste sunucudan görünür gelir, animasyon sadece kategori değişince */}
+      <AnimatePresence mode="wait" initial={false}>
         {loading ? (
           <motion.div
             key="skeleton"

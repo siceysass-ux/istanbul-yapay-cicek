@@ -3,7 +3,6 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { ShoppingBag, Heart, Check, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -23,27 +22,36 @@ export function ProductCard({ product, index = 0, imagePriority = false }: Produ
   const [favorite, setFavorite] = useState(false);
   const addItem = useCart((s) => s.addItem);
   const price = product.discountPrice ?? product.basePrice;
-  const image = product.images[0]?.url ?? "/placeholder.svg";
+  // 0: küçük sürüm (-480w), 1: orijinal görsel, 2: yer tutucu
+  const [imgStage, setImgStage] = useState(0);
+  const image = imgStage < 2 && product.images[0]?.url ? product.images[0].url : "/placeholder.svg";
   const inStock = product.stock > 0;
+  const sizeMatch = product.name.match(/(\d{2,3})\s?cm/i);
+  const sizeLabel = sizeMatch ? `${sizeMatch[1]} cm` : null;
 
-  // 3D Tilt efekt (üzerine gelince eğilip bükülme)
+  // 3D Tilt efekt (üzerine gelince eğilip bükülme). Animasyon kütüphanesi yerine doğrudan
+  // CSS transform: her kart için ayrı animasyon motoru çalışmaz, sayfa açılışı hafifler.
   const cardRef = useRef<HTMLDivElement>(null);
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const rotateX = useSpring(useTransform(y, [-0.5, 0.5], [9, -9]), { stiffness: 220, damping: 20 });
-  const rotateY = useSpring(useTransform(x, [-0.5, 0.5], [-9, 9]), { stiffness: 220, damping: 20 });
+  const frameRef = useRef(0);
+
+  const setTilt = (rx: number, ry: number) => {
+    cancelAnimationFrame(frameRef.current);
+    frameRef.current = requestAnimationFrame(() => {
+      if (cardRef.current) {
+        cardRef.current.style.transform = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+      }
+    });
+  };
 
   const handleMouseMove = (e: React.MouseEvent) => {
     const rect = cardRef.current?.getBoundingClientRect();
     if (!rect) return;
-    x.set((e.clientX - rect.left) / rect.width - 0.5);
-    y.set((e.clientY - rect.top) / rect.height - 0.5);
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt(py * -18, px * 18);
   };
 
-  const handleMouseLeave = () => {
-    x.set(0);
-    y.set(0);
-  };
+  const handleMouseLeave = () => setTilt(0, 0);
 
   const handleAdd = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -52,6 +60,7 @@ export function ProductCard({ product, index = 0, imagePriority = false }: Produ
     flyToCart(image, e.clientX, e.clientY);
     addItem({
       id: product.id,
+      sku: product.sku,
       slug: product.slug,
       name: product.name,
       price,
@@ -61,6 +70,7 @@ export function ProductCard({ product, index = 0, imagePriority = false }: Produ
     });
     trackAddToCart({
       id: product.id,
+      sku: product.sku,
       name: product.name,
       price,
       quantity: 1,
@@ -76,16 +86,12 @@ export function ProductCard({ product, index = 0, imagePriority = false }: Produ
   };
 
   return (
-    <motion.div
+    <div
       ref={cardRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      style={{ rotateX, rotateY, transformPerspective: 1000 }}
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.4, delay: Math.min(index * 0.04, 0.24), ease: [0.22, 1, 0.36, 1] }}
-      className="h-full min-w-0 transform-gpu will-change-transform"
+      data-index={index}
+      className="h-full min-w-0 transition-transform duration-300 ease-out"
     >
       <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-primary/10 bg-white p-2 sm:p-2.5 shadow-2xs transition-all duration-300 hover:border-accent/50 hover:shadow-xl hover:shadow-accent/10">
         {/* Görsel Alanı — Saksı altını kapatmayan tam görünüm */}
@@ -97,8 +103,8 @@ export function ProductCard({ product, index = 0, imagePriority = false }: Produ
           <div className="absolute left-2 top-2 sm:left-2.5 sm:top-2.5 z-10 flex flex-col gap-1">
             {product.isFeatured ? (
               <Badge variant="new">ÖNE ÇIKAN</Badge>
-            ) : product.isNew ? (
-              <Badge variant="featured">YENİ</Badge>
+            ) : sizeLabel ? (
+              <Badge variant="featured">{sizeLabel}</Badge>
             ) : null}
             {!inStock && (
               <span className="rounded-full bg-ink/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-cream backdrop-blur">
@@ -126,6 +132,8 @@ export function ProductCard({ product, index = 0, imagePriority = false }: Produ
             alt={product.name}
             fill
             priority={imagePriority}
+            unoptimized={imgStage === 1}
+            onError={() => setImgStage((s) => Math.min(s + 1, 2))}
             sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
             className={`object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] ${
               !inStock ? "grayscale opacity-70" : ""
@@ -183,6 +191,6 @@ export function ProductCard({ product, index = 0, imagePriority = false }: Produ
           </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

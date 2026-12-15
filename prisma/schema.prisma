@@ -29,6 +29,7 @@ model Product {
   brandId       String?
   model3dUrl    String?
   arEnabled     Boolean  @default(false)
+  sortOrder     Int      @default(0)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   category      Category @relation(fields: [categoryId], references: [id])
@@ -39,6 +40,7 @@ model Product {
   wishlists     Wishlist[]
 
   @@index([categoryId, isActive])
+  @@index([sortOrder])
 }
 
 model Variant {
@@ -147,6 +149,11 @@ model Order {
   paymentMethod String?
   cargoCode    String?
   cargoProvider String?
+  customerName String?
+  couponCode   String?
+  preInfo      String?  // Siparişe özel Ön Bilgilendirme Formu nüshası
+  contractAcceptedAt DateTime? // Ön bilgilendirme + mesafeli satış onay zamanı
+  contractIp   String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   user         User?    @relation(fields: [userId], references: [id])
@@ -255,6 +262,9 @@ model BlogPost {
   summary     String
   content     String
   coverImage  String?
+  coverAlt    String?
+  seoTitle    String?
+  seoDescription String?
   tags        String
   authorId    String?
   isPublished Boolean  @default(false)

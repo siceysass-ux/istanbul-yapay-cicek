@@ -1,9 +1,12 @@
 "use server";
 
+import { requireAdmin } from "@/lib/auth";
+
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 
 export async function createCouponAction(formData: FormData): Promise<{ error?: string }> {
+  await requireAdmin();
   const code = (formData.get("code") as string)?.trim().toUpperCase();
   if (!code) return { error: "Kupon kodu gerekli." };
   const type = (formData.get("type") as string) ?? "PERCENT";
@@ -29,6 +32,7 @@ export async function updateCouponAction(
   id: string,
   patch: { value?: number; minOrder?: number; maxUses?: number; type?: string }
 ): Promise<{ error?: string }> {
+  await requireAdmin();
   try {
     await prisma.coupon.update({
       where: { id },
@@ -48,6 +52,7 @@ export async function updateCouponAction(
 }
 
 export async function deleteCouponAction(id: string): Promise<{ error?: string }> {
+  await requireAdmin();
   try {
     await prisma.coupon.delete({ where: { id } });
     revalidatePath("/admin/kampanyalar");
@@ -59,6 +64,7 @@ export async function deleteCouponAction(id: string): Promise<{ error?: string }
 }
 
 export async function toggleCouponAction(id: string, isActive: boolean): Promise<{ error?: string }> {
+  await requireAdmin();
   try {
     await prisma.coupon.update({ where: { id }, data: { isActive: !isActive } });
     revalidatePath("/admin/kampanyalar");
@@ -73,6 +79,7 @@ export async function updateExitPopupSettingsAction(params: {
   enabled: boolean;
   couponCode: string;
 }): Promise<{ error?: string }> {
+  await requireAdmin();
   try {
     await Promise.all([
       prisma.setting.upsert({

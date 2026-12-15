@@ -6,6 +6,10 @@
 import { sendEmail } from "@/lib/email";
 import { sendSms } from "@/lib/sms";
 
+
+const esc = (v: string | undefined | null) =>
+  String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 /**
  * Keşif talebi alındı bildirimi (müşteriye)
  */
@@ -70,12 +74,12 @@ export async function sendQuoteRequestAdminNotification(
         </div>
         <div style="padding:24px">
           <table style="width:100%;font-size:14px;color:#202010">
-            <tr><td style="padding:8px;color:#807060">Ad Soyad:</td><td style="padding:8px"><strong>${data.name}</strong></td></tr>
-            <tr><td style="padding:8px;color:#807060">Telefon:</td><td style="padding:8px">${data.phone}</td></tr>
-            <tr><td style="padding:8px;color:#807060">E-posta:</td><td style="padding:8px">${data.email}</td></tr>
-            ${data.placeType ? `<tr><td style="padding:8px;color:#807060">Mekan:</td><td style="padding:8px">${data.placeType}</td></tr>` : ""}
-            ${data.area ? `<tr><td style="padding:8px;color:#807060">Alan:</td><td style="padding:8px">${data.area} m²</td></tr>` : ""}
-            ${data.description ? `<tr><td style="padding:8px;color:#807060">Açıklama:</td><td style="padding:8px">${data.description}</td></tr>` : ""}
+            <tr><td style="padding:8px;color:#807060">Ad Soyad:</td><td style="padding:8px"><strong>${esc(data.name)}</strong></td></tr>
+            <tr><td style="padding:8px;color:#807060">Telefon:</td><td style="padding:8px">${esc(data.phone)}</td></tr>
+            <tr><td style="padding:8px;color:#807060">E-posta:</td><td style="padding:8px">${esc(data.email)}</td></tr>
+            ${data.placeType ? `<tr><td style="padding:8px;color:#807060">Mekan:</td><td style="padding:8px">${esc(data.placeType)}</td></tr>` : ""}
+            ${data.area ? `<tr><td style="padding:8px;color:#807060">Alan:</td><td style="padding:8px">${esc(data.area)} m²</td></tr>` : ""}
+            ${data.description ? `<tr><td style="padding:8px;color:#807060">Açıklama:</td><td style="padding:8px">${esc(data.description)}</td></tr>` : ""}
           </table>
           <a href="${process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"}/admin/kesif-talepleri"
              style="display:inline-block;margin-top:16px;background:#2a2520;color:#f5ede0;padding:10px 24px;border-radius:20px;text-decoration:none;font-size:13px">
@@ -111,10 +115,10 @@ export async function sendContactMessageAdminNotification(
         </div>
         <div style="padding:24px">
           <table style="width:100%;font-size:14px;color:#202010">
-            <tr><td style="padding:8px;color:#807060">Ad Soyad:</td><td style="padding:8px"><strong>${data.name}</strong></td></tr>
-            ${data.phone ? `<tr><td style="padding:8px;color:#807060">Telefon:</td><td style="padding:8px">${data.phone}</td></tr>` : ""}
-            ${data.email ? `<tr><td style="padding:8px;color:#807060">E-posta:</td><td style="padding:8px">${data.email}</td></tr>` : ""}
-            <tr><td style="padding:8px;color:#807060;vertical-align:top">Mesaj:</td><td style="padding:8px">${data.message}</td></tr>
+            <tr><td style="padding:8px;color:#807060">Ad Soyad:</td><td style="padding:8px"><strong>${esc(data.name)}</strong></td></tr>
+            ${data.phone ? `<tr><td style="padding:8px;color:#807060">Telefon:</td><td style="padding:8px">${esc(data.phone)}</td></tr>` : ""}
+            ${data.email ? `<tr><td style="padding:8px;color:#807060">E-posta:</td><td style="padding:8px">${esc(data.email)}</td></tr>` : ""}
+            <tr><td style="padding:8px;color:#807060;vertical-align:top">Mesaj:</td><td style="padding:8px">${esc(data.message)}</td></tr>
           </table>
           <a href="${process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"}/admin/mesajlar"
              style="display:inline-block;margin-top:16px;background:#2a2520;color:#f5ede0;padding:10px 24px;border-radius:20px;text-decoration:none;font-size:13px">
