@@ -5,6 +5,8 @@
 -- Eski kod bu sütunları hiç okumadığı için, betiği önce çalıştırmak canlı siteyi bozmaz.
 --
 -- Yalnızca boş (NULL) sütun ekler; mevcut veriye dokunmaz.
+-- Canlıya 2026-12-17'de uygulandı. src/lib/prisma.ts (ensureSchema) da eksikse aynı sütunları
+-- uygulama açılışında ekler; bu betik yalnızca kodu yüklemeden önce elle eklemek içindir.
 --
 -- Sunucuda:
 --   önce yedek: ops/backup/cicek-backup.sh manual   (ya da admin > Yedekler'den yedek al)

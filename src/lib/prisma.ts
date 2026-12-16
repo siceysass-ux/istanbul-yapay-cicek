@@ -67,6 +67,15 @@ function ensureSchema(base: PrismaClient): Promise<void> {
           ["couponCode", "TEXT"],
           ["contractAcceptedAt", "DATETIME"],
           ["contractIp", "TEXT"],
+          // Reklam kaynağı / UTM (2026-12-17, bkz. src/lib/attribution.ts). Canlıya
+          // ops/migrations ile de eklendi; burada olması eski bir yedek geri yüklenirse içindir.
+          ["utmSource", "TEXT"],
+          ["utmMedium", "TEXT"],
+          ["utmCampaign", "TEXT"],
+          ["utmContent", "TEXT"],
+          ["utmTerm", "TEXT"],
+          ["landingPage", "TEXT"],
+          ["adClickAt", "DATETIME"],
         ];
         for (const [col, type] of add) {
           if (!orderCols.some((c) => c.name === col)) {
