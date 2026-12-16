@@ -154,6 +154,14 @@ model Order {
   preInfo      String?  // Siparişe özel Ön Bilgilendirme Formu nüshası
   contractAcceptedAt DateTime? // Ön bilgilendirme + mesafeli satış onay zamanı
   contractIp   String?
+  // Reklam kaynağı: siparişten önceki 30 gün içindeki son reklam tıklaması (dyc_src çerezi, bkz. src/lib/attribution.ts)
+  utmSource    String?
+  utmMedium    String?
+  utmCampaign  String?
+  utmContent   String?
+  utmTerm      String?
+  landingPage  String?
+  adClickAt    DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   user         User?    @relation(fields: [userId], references: [id])

@@ -1,10 +1,27 @@
 ﻿import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/lib/utils";
+import { sourceLabel } from "@/lib/attribution";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminReportsPage() {
+const SOLD_STATUSES = ["PAID", "PROCESSING", "SHIPPED", "DELIVERED"];
+const SOURCE_PERIODS = [
+  { key: "7", label: "Son 7 gün", days: 7 },
+  { key: "30", label: "Son 30 gün", days: 30 },
+  { key: "90", label: "Son 90 gün", days: 90 },
+  { key: "tum", label: "Tümü", days: null },
+] as const;
+
+export default async function AdminReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ donem?: string }>;
+}) {
+  const { donem } = await searchParams;
+  const period = SOURCE_PERIODS.find((p) => p.key === donem) ?? SOURCE_PERIODS[1];
+  const since = period.days ? new Date(Date.now() - period.days * 24 * 60 * 60 * 1000) : null;
+
   const [
     totalRevenue,
     orderCount,
@@ -15,6 +32,7 @@ export default async function AdminReportsPage() {
     recentOrders,
     statusBreakdown,
     locationOrders,
+    sourceOrders,
   ] = await Promise.all([
     prisma.order.aggregate({
       _sum: { total: true },
@@ -46,7 +64,39 @@ export default async function AdminReportsPage() {
       where: { status: { in: ["PAID", "PROCESSING", "SHIPPED", "DELIVERED"] } },
       select: { city: true, address: true, total: true },
     }),
+    prisma.order.findMany({
+      where: { status: { in: SOLD_STATUSES }, ...(since ? { createdAt: { gte: since } } : {}) },
+      select: { utmSource: true, utmMedium: true, utmCampaign: true, utmContent: true, total: true },
+    }),
   ]);
+
+  // Reklam kaynağı: kaynak + kampanya bazında sipariş ve ciro; reklamsız siparişler tek satırda
+  const sourceMap = new Map<
+    string,
+    { campaign: string; source: string; isAd: boolean; count: number; revenue: number; ads: Map<string, number> }
+  >();
+  for (const o of sourceOrders) {
+    const isAd = Boolean(o.utmSource);
+    const key = isAd ? `${o.utmSource}|${o.utmMedium ?? ""}|${o.utmCampaign ?? ""}` : "__reklamsiz__";
+    const row = sourceMap.get(key) ?? {
+      campaign: isAd ? (o.utmCampaign ?? "(kampanya adı yok)") : "Reklam bağlantısı olmadan",
+      source: isAd ? sourceLabel(o.utmSource, o.utmMedium) : "Direkt giriş, Google araması vb.",
+      isAd,
+      count: 0,
+      revenue: 0,
+      ads: new Map<string, number>(),
+    };
+    row.count += 1;
+    row.revenue += o.total;
+    if (o.utmContent) row.ads.set(o.utmContent, (row.ads.get(o.utmContent) ?? 0) + 1);
+    sourceMap.set(key, row);
+  }
+  const sourceRows = [...sourceMap.values()].sort(
+    (a, b) => Number(b.isAd) - Number(a.isAd) || b.revenue - a.revenue
+  );
+  const adOrders = sourceRows.filter((r) => r.isAd);
+  const adOrderCount = adOrders.reduce((s, r) => s + r.count, 0);
+  const adRevenue = adOrders.reduce((s, r) => s + r.revenue, 0);
 
   // Şehir ve ilçe dağılımı: adres "... (İlçe / İl)" biçiminde kaydediliyor
   const norm = (v: string) => {
@@ -116,6 +166,73 @@ export default async function AdminReportsPage() {
           <div className="text-sm text-muted">Müşteri</div>
           <div className="font-serif text-2xl font-bold">{customerCount}</div>
         </div>
+      </div>
+
+      {/* Reklam kaynağına göre satışlar */}
+      <div className="rounded-2xl border border-primary/10 bg-white/60 p-6">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-lg font-semibold">Reklam Kaynağına Göre Satışlar</h2>
+            <p className="max-w-2xl text-xs text-muted">
+              Ödenmiş, hazırlanan, kargodaki ve teslim edilmiş siparişler. Kaynak, müşterinin siparişten
+              önceki 30 gün içinde tıkladığı son reklamdır. WhatsApp&apos;tan alınan siparişler ve bu kayıt
+              tutulmaya başlamadan önceki siparişler &ldquo;reklam bağlantısı olmadan&rdquo; görünür.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {SOURCE_PERIODS.map((p) => (
+              <Link
+                key={p.key}
+                href={`/admin/raporlar?donem=${p.key}`}
+                className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                  p.key === period.key
+                    ? "border-accent bg-accent/10 text-accent"
+                    : "border-primary/15 text-muted hover:border-accent/40"
+                }`}
+              >
+                {p.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+        <p className="mb-3 text-sm">
+          Reklamdan gelen: <strong>{adOrderCount} sipariş</strong> · <strong>{formatPrice(adRevenue)}</strong>
+        </p>
+        {sourceRows.length === 0 ? (
+          <p className="py-4 text-center text-sm text-muted">Bu dönemde satış yok.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs text-muted">
+                <tr>
+                  <th className="py-2 pr-4 font-medium">Kampanya</th>
+                  <th className="py-2 pr-4 font-medium">Kaynak</th>
+                  <th className="py-2 pr-4 font-medium">Sipariş</th>
+                  <th className="py-2 pr-4 font-medium">Ciro</th>
+                  <th className="py-2 font-medium">Reklamlar</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-primary/5">
+                {sourceRows.map((r) => (
+                  <tr key={`${r.source}|${r.campaign}`} className={r.isAd ? "" : "text-muted"}>
+                    <td className="py-2 pr-4 font-medium">{r.campaign}</td>
+                    <td className="py-2 pr-4 text-xs">{r.source}</td>
+                    <td className="py-2 pr-4">{r.count}</td>
+                    <td className="py-2 pr-4">{formatPrice(r.revenue)}</td>
+                    <td className="py-2 text-xs text-muted">
+                      {r.ads.size
+                        ? [...r.ads.entries()]
+                            .sort((a, b) => b[1] - a[1])
+                            .map(([ad, n]) => `${ad} (${n})`)
+                            .join(", ")
+                        : "-"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

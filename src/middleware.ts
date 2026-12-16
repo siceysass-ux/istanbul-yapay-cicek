@@ -1,5 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+import {
+  ATTRIBUTION_COOKIE,
+  ATTRIBUTION_MAX_AGE_DAYS,
+  attributionFromUrl,
+  serializeAttribution,
+} from "@/lib/attribution";
+
+/**
+ * Reklam bağlantısıyla (utm_source / gclid) açılan sayfada kaynağı 30 günlük birinci taraf
+ * çereze yazar; sipariş oluşturulurken okunur (bkz. src/lib/attribution.ts).
+ */
+function rememberAdClick(request: NextRequest, response: NextResponse) {
+  if (request.method !== "GET" || request.nextUrl.pathname.startsWith("/api/")) return;
+  const attribution = attributionFromUrl(request.nextUrl);
+  if (!attribution) return;
+  response.cookies.set(ATTRIBUTION_COOKIE, serializeAttribution(attribution), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: ATTRIBUTION_MAX_AGE_DAYS * 24 * 60 * 60,
+    path: "/",
+  });
+}
 
 // Yan alan adları: her birinin kendi statik tanıtım sayfası var (public/landings/<alan-adı>/).
 // Ana sayfa ve SEO dosyaları oradan servis edilir; başka her adres ana siteye 301 ile gider.
@@ -62,7 +85,9 @@ export async function middleware(request: NextRequest) {
 
   // Yalnızca /admin altındaki rotaları koru
   if (!pathname.startsWith("/admin")) {
-    return NextResponse.next();
+    const response = NextResponse.next();
+    rememberAdClick(request, response);
+    return response;
   }
 
   // Login sayfası herkese açık

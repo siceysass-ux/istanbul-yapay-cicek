@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Layers } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/lib/utils";
+import { sourceLabel } from "@/lib/attribution";
 import { OrderStatusUpdater } from "@/components/admin/order-status-updater";
 
 export const dynamic = "force-dynamic";
@@ -152,6 +153,48 @@ export default async function AdminOrderDetailPage({
               >
                 WhatsApp ile yorum iste
               </a>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-primary/10 bg-white p-6 shadow-2xs">
+            <h2 className="font-serif text-lg font-semibold mb-2">Reklam Kaynağı</h2>
+            {order.utmSource ? (
+              <div className="space-y-1 text-sm">
+                <div>
+                  <span className="text-muted">Kaynak:</span> {sourceLabel(order.utmSource, order.utmMedium)}
+                </div>
+                {order.utmCampaign && (
+                  <div>
+                    <span className="text-muted">Kampanya:</span> {order.utmCampaign}
+                  </div>
+                )}
+                {order.utmContent && (
+                  <div>
+                    <span className="text-muted">Reklam:</span> {order.utmContent}
+                  </div>
+                )}
+                {order.utmTerm && (
+                  <div>
+                    <span className="text-muted">Anahtar kelime:</span> {order.utmTerm}
+                  </div>
+                )}
+                {order.landingPage && (
+                  <div className="break-all">
+                    <span className="text-muted">İlk açılan sayfa:</span> {order.landingPage}
+                  </div>
+                )}
+                {order.adClickAt && (
+                  <div>
+                    <span className="text-muted">Reklama tıklama:</span>{" "}
+                    {new Date(order.adClickAt).toLocaleString("tr-TR")}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-muted">
+                Müşteri son 30 günde bir reklam bağlantısıyla gelmemiş (direkt, Google aramasından ya da
+                bu kayıt tutulmaya başlamadan önce verilmiş sipariş).
+              </p>
             )}
           </div>
 

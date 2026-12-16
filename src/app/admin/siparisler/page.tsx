@@ -1,6 +1,7 @@
 ﻿import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/lib/utils";
+import { sourceLabel } from "@/lib/attribution";
 import { Eye } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -132,6 +133,7 @@ export default async function AdminOrdersPage({
               <th className="p-4 font-semibold">Sipariş Edilen Ürünler ve Varyasyonlar</th>
               <th className="p-4 font-semibold">Tutar</th>
               <th className="p-4 font-semibold">Durum</th>
+              <th className="p-4 font-semibold">Kaynak</th>
               <th className="p-4 font-semibold">Tarih</th>
               <th className="p-4 font-semibold">İşlem</th>
             </tr>
@@ -139,7 +141,7 @@ export default async function AdminOrdersPage({
           <tbody>
             {orders.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-muted">
+                <td colSpan={8} className="p-8 text-center text-muted">
                   Sipariş bulunamadı.
                 </td>
               </tr>
@@ -184,6 +186,16 @@ export default async function AdminOrdersPage({
                       <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusColors[o.status] ?? "bg-gray-200"}`}>
                         {statusLabels[o.status] ?? o.status}
                       </span>
+                    </td>
+                    <td className="p-4 text-xs">
+                      {o.utmSource ? (
+                        <div className="max-w-[12rem] space-y-0.5">
+                          <div className="font-semibold text-ink">{sourceLabel(o.utmSource, o.utmMedium)}</div>
+                          {o.utmCampaign && <div className="truncate text-muted" title={o.utmCampaign}>{o.utmCampaign}</div>}
+                        </div>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
                     </td>
                     <td className="p-4 text-muted text-xs">
                       {new Date(o.createdAt).toLocaleString("tr-TR")}

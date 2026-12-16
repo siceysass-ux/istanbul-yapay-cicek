@@ -43,6 +43,13 @@ export default async function CookiePolicyPage() {
           sonra tercihiniz yeniden sorulur.
         </li>
         <li>
+          <strong>dyc_src (Birinci Taraf — 30 Gün):</strong> Sitemize bir reklam bağlantısıyla
+          geldiyseniz, bağlantıdaki kampanya bilgisini (ör. &ldquo;instagram&rdquo;, kampanya adı) ve
+          tıklama tarihini saklar. Sipariş verirseniz bu bilgi, hangi reklamların satış getirdiğini görmek
+          için yalnızca kendi sipariş kaydımıza eklenir; Meta, Google veya başka bir üçüncü tarafla
+          paylaşılmaz. Sizi tanıtan bir kimlik içermez.
+        </li>
+        <li>
           <strong>_ga, _ga_* (Analitik — Google Analytics 4 — 2 Yıl):</strong> Yalnızca çerez
           onayı verdiğinizde ziyaretçi trafiğini anonim olarak ölçümlemek için kullanılır.
         </li>

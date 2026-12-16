@@ -10,6 +10,7 @@ import {
 } from "@/lib/iyzico";
 import { getSellerInfo } from "@/lib/seller-server";
 import { buildPreInfoText } from "@/lib/pre-info";
+import { ATTRIBUTION_COOKIE, attributionOrderFields, parseAttribution } from "@/lib/attribution";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cicekyapay.com";
 
@@ -261,6 +262,8 @@ export async function createOrderAction(
 
     // 3DS callback geldiğinde eşleşmesi için siparişi PENDING olarak kaydet
     let createdOrderId: string | null = null;
+    // Ziyaretçi son 30 günde bir reklam bağlantısıyla geldiyse kaynağı siparişe yaz (yalnız admin raporu için)
+    const adSource = parseAttribution((await cookies()).get(ATTRIBUTION_COOKIE)?.value);
     try {
       const pendingOrder = await prisma.order.create({
         data: {
@@ -285,6 +288,7 @@ export async function createOrderAction(
           preInfo,
           contractAcceptedAt,
           contractIp: clientIp,
+          ...attributionOrderFields(adSource),
         },
       });
       createdOrderId = pendingOrder.id;
